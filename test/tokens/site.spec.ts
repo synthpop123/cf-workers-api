@@ -436,6 +436,55 @@ describe("GET /tokens/site", () => {
     ]);
   });
 
+  it("merges antigravity-cli and antigravity into one client in ranges and daily slices", async () => {
+    const payload = submissionPayload();
+    payload.summary!.clients = ["cursor", "antigravity", "antigravity-cli"];
+    payload.contributions![1].clients = [
+      {
+        client: "antigravity",
+        modelId: "gemini-4-neon",
+        providerId: "google",
+        tokens: { input: 200, output: 100, cacheRead: 0, cacheWrite: 0, reasoning: 0 },
+        cost: 0.18,
+        messages: 3,
+        provenance: { schemaVersion: 1, messageCount: 3, modelCount: 1 },
+      },
+      {
+        client: "antigravity-cli",
+        modelId: "gemini-4-neon",
+        providerId: "google",
+        tokens: { input: 100, output: 100, cacheRead: 0, cacheWrite: 0, reasoning: 0 },
+        cost: 0.12,
+        messages: 1,
+        provenance: { schemaVersion: 1, messageCount: 1, modelCount: 1 },
+      },
+    ];
+    await submit(payload);
+
+    const site = (await (await call("/tokens/site")).json()) as Record<string, any>;
+    expectSiteContract(site);
+    expect(site.ranges.all.byClient.map((row: any) => row.client)).toEqual([
+      "cursor",
+      "antigravity",
+    ]);
+    const agy = site.ranges.all.byClient.find((row: any) => row.client === "antigravity");
+    expect(agy).toMatchObject({
+      client: "antigravity",
+      tokens: 500,
+      cost: 0.3,
+      messages: 4,
+      days: 1,
+      models: [{ model: "gemini-4-neon", tokens: 500, cost: 0.3, messages: 4 }],
+    });
+    const day = site.daily.find((d: any) => d.date === "2026-07-19");
+    expect(Object.keys(day.clients)).toEqual(["antigravity"]);
+    expect(day.clients.antigravity).toEqual({
+      tokens: 500,
+      cost: 0.3,
+      models: { "gemini-4-neon": { tokens: 500, cost: 0.3 } },
+    });
+  });
+
   it("keeps slices whose client or provider id shadows an Object member", async () => {
     // Nothing constrains a client id beyond "non-empty string", so an id
     // spelled `constructor` or `__proto__` reaches the per-day slice maps.

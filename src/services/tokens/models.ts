@@ -1,5 +1,5 @@
 /**
- * Canonical model and provider ids, shared by every aggregation endpoint.
+ * Canonical client, model and provider ids, shared by every aggregation endpoint.
  *
  * The CLIs report one model id per (model x reasoning effort x serving
  * tier): `claude-fable-5-thinking-max`, `gpt-5-codex-high`,
@@ -100,6 +100,15 @@ export function canonicalModel(raw: string): string {
     for (const rule of SUFFIX_RULES) name = name.replace(rule, "");
   }
   return ALIASES.get(name) ?? name;
+}
+
+/** Client ids that represent surfaces of one product and should aggregate
+ *  together on /tokens/site. D1 keeps the raw ids so each parser retains its
+ *  own revision floor and coverage windows during submission merges. */
+const CLIENT_ALIASES = new Map<string, string>([["antigravity-cli", "antigravity"]]);
+
+export function canonicalClient(raw: string): string {
+  return CLIENT_ALIASES.get(raw) ?? raw;
 }
 
 /** Only reached for models the vendor rules can't place, or when the

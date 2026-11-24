@@ -45,7 +45,7 @@ import {
   emptyMetrics,
   type Metrics,
 } from "./metrics";
-import { canonicalModel, canonicalProvider } from "./models";
+import { canonicalClient, canonicalModel, canonicalProvider } from "./models";
 import { QUOTA_PROVIDERS, type QuotaPlan } from "./quota-registry";
 import { readGeneration } from "./state";
 
@@ -350,6 +350,7 @@ export async function composeSiteBody(env: Env, today = isoToday()): Promise<str
 
   for (const row of usage.results as unknown as UsageRow[]) {
     const model = canonicalModel(row.model);
+    row.client = canonicalClient(row.client);
     row.provider = canonicalProvider(row.provider, row.model);
     for (const agg of aggs) {
       // Only the lower bound is checked here: every range ends today,

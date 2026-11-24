@@ -6,10 +6,21 @@
 
 import { describe, expect, it } from "vitest";
 import {
+  canonicalClient,
   canonicalModel,
   canonicalProvider,
   inferProviderFromModel,
 } from "../../src/services/tokens/models";
+
+describe("canonicalClient", () => {
+  it("merges Antigravity CLI into Antigravity while leaving other clients alone", () => {
+    expect(canonicalClient("antigravity-cli")).toBe("antigravity");
+    expect(canonicalClient("antigravity")).toBe("antigravity");
+    expect(canonicalClient("claude")).toBe("claude");
+    expect(canonicalClient("constructor")).toBe("constructor");
+    expect(canonicalClient("__proto__")).toBe("__proto__");
+  });
+});
 
 describe("canonicalModel", () => {
   it("strips effort/thinking/serving-tier suffixes, repeatedly", () => {
