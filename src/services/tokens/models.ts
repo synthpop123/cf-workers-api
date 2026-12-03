@@ -41,7 +41,7 @@ const SUFFIX_RULES: RegExp[] = [
   new RegExp(`-(?:${EFFORT})-thinking$`), // ...-high-thinking
   new RegExp(`-thinking(?:-(?:${EFFORT}))?$`), // ...-thinking[-max]
   new RegExp(`-(?:${EFFORT})$`), // ...-medium (bare effort)
-  /-(?:fast|free|default)$/, // serving tier, and the grok CLI's "no tier chosen"
+  /-(?:fast|free|tiered|default)$/, // serving tier, and the grok CLI's "no tier chosen"
 ];
 
 /** Model ids arrive from CLI payloads, so every lookup table keyed by one

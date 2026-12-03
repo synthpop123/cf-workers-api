@@ -29,6 +29,7 @@ describe("canonicalModel", () => {
     expect(canonicalModel("composer-2-fast")).toBe("composer-2");
     expect(canonicalModel("gpt-5-high-thinking")).toBe("gpt-5");
     expect(canonicalModel("kimi-k2-free")).toBe("kimi-k2");
+    expect(canonicalModel("gemini-4-hydrogen-tiered")).toBe("gemini-4-hydrogen");
     expect(canonicalModel("grok-bot-default")).toBe("grok-bot");
     expect(canonicalModel("grok-bot-default-thinking")).toBe("grok-bot");
   });
