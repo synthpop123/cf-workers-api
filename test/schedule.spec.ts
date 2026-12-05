@@ -9,8 +9,10 @@ const local = (time: string) => new Date(`2026-09-26T${time}:00+08:00`);
 afterEach(() => vi.restoreAllMocks());
 
 describe("triggers", () => {
-  it("are exactly the cron triggers wrangler.jsonc declares", () => {
+  it("are exactly the cron triggers wrangler.jsonc declares (max 2: account cap is 5)", () => {
     expect([...TRIGGERS.keys()].sort()).toEqual([...env.TEST_CRONS].sort());
+    // Free-plan account holds 5 cron triggers total; other Workers hold 3.
+    expect(env.TEST_CRONS.length).toBeLessThanOrEqual(2);
   });
 
   it("put every heartbeat cadence on a five-minute tick", () => {

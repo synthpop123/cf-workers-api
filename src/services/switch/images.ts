@@ -33,7 +33,7 @@ function coverName(url: string): string | null {
 export async function mirrorCover(
   env: Env,
   imageUrl: string | null,
-  known?: ReadonlySet<string>
+  known: ReadonlySet<string> = new Set()
 ): Promise<{ key: string | null; copied: boolean }> {
   if (!imageUrl) return { key: null, copied: false };
   const name = coverName(imageUrl);

@@ -78,7 +78,7 @@ export async function mirrorMedia(
     budget -= 1;
     const results = await Promise.all(
       copies.map(({ key, target }) =>
-        mirrorImage(env, key, attachment.url, { width: target, fit: "scale-down" })
+        mirrorImage(env, key, attachment.url, { width: target, fit: "scale-down" }, known)
       )
     );
     if (results.every((result) => result !== "failed")) mirrored.set(attachment.id, renditions);

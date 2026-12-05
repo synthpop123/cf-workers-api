@@ -53,9 +53,9 @@ export async function mirrorImage(
   key: string,
   source: string,
   size: Size,
-  known?: ReadonlySet<string>
+  known: ReadonlySet<string>
 ): Promise<Mirrored> {
-  if (known?.has(key)) return "present";
+  if (known.has(key)) return "present";
   try {
     if (await env.IMAGES.head(key)) return "present";
     const response = await fetchUpstream(source);

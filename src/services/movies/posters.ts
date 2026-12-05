@@ -39,7 +39,7 @@ export function posterSource(url: string): { source: string; key: string } | nul
 export async function mirrorPoster(
   env: Env,
   url: string | null,
-  known?: ReadonlySet<string>
+  known: ReadonlySet<string> = new Set()
 ): Promise<string | null> {
   const poster = url ? posterSource(url) : null;
   if (!poster) return null;

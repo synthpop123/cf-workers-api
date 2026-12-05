@@ -11,7 +11,7 @@
  * payload carries only ratios of them.
  */
 
-import { fetchOk } from "../../lib/http";
+import { fetchOk, fetchUpstream } from "../../lib/http";
 import { isNumber, isRecord, textOrNull } from "../../lib/narrow";
 
 /** A tool that values a whole history takes a while on a cold server. */
@@ -301,7 +301,7 @@ export async function connect(env: Env): Promise<Wealthfolio> {
     cash: async () => narrowCash(await call("get_cash_balances")),
     close: async () => {
       if (!session) return;
-      await fetch(endpoint, {
+      await fetchUpstream(endpoint, {
         method: "DELETE",
         headers: { Authorization: `Bearer ${env.WEALTHFOLIO_TOKEN}`, "Mcp-Session-Id": session },
         signal: AbortSignal.timeout(5_000),
