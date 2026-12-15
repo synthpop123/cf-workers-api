@@ -12,7 +12,7 @@ import { isAuthorized, json } from "../../lib/http";
 import type { Route } from "../../lib/router";
 import type { Service } from "../../lib/service";
 import { switchSite } from "./site";
-import { runSync } from "./sync";
+import { lastSync, runSync } from "./sync";
 
 async function handleSync(request: Request, env: Env): Promise<Response> {
   if (!(await isAuthorized(request, env.SWITCH_API_TOKEN))) {
@@ -28,6 +28,6 @@ async function handleSync(request: Request, env: Env): Promise<Response> {
 
 const routes: Route[] = [["POST /switch/sync", handleSync]];
 
-export default { name: "switch", site: switchSite, routes } satisfies Service;
+export default { name: "switch", site: switchSite, routes, syncedAt: lastSync } satisfies Service;
 
 export { runSync };

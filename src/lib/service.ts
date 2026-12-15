@@ -14,6 +14,14 @@ export interface Service {
   readonly name: string;
   readonly site: Snapshot;
   readonly routes?: readonly Route[];
+  /**
+   * For a view composed from this Worker's own database: when that was last
+   * fed from upstream (epoch ms), or null for never. A view that polls its
+   * upstream needs none, since composing it *is* asking the upstream; but a
+   * database answers whether or not its sync still runs, so here the stored
+   * snapshot's day says nothing about the data in it (health.ts).
+   */
+  readonly syncedAt?: (env: Env) => Promise<number | null>;
 }
 
 /** Everything a service answers, its view first. */

@@ -11,10 +11,16 @@
  * 503 an uptime monitor can alarm on. The tokens view is written by
  * submissions, which no schedule promises: it is reported, never overdue.
  *
+ * That day proves an upstream answered only where composing asks one. The
+ * Switch view is composed from D1, and any read past midnight composes it
+ * again, so its day turns over with the sync dead: a service like that
+ * names its last sync (`Service.syncedAt`), which must be of today as well.
+ *
  * One KV list carries every entry's metadata, so this reads no bodies.
  */
 
 import { isoToday, json } from "./lib/http";
+import type { Service } from "./lib/service";
 import type { SnapshotMeta } from "./lib/snapshot";
 import { minuteOfDay } from "./schedule";
 import { SERVICES } from "./services";
@@ -36,6 +42,8 @@ export const DUE_BY: Readonly<Record<string, number>> = {
 interface ViewHealth {
   day: string | null;
   changedAt: string | null;
+  /** The last sync that succeeded, for a service that has one. */
+  syncedAt?: string | null;
   overdue: boolean;
 }
 
@@ -46,13 +54,25 @@ export async function handleHealth(_request: Request, env: Env): Promise<Respons
   const { keys } = await env.CACHE.list<SnapshotMeta>();
   const stored = new Map(keys.map((key) => [key.name, key.metadata]));
   const views: Record<string, ViewHealth> = {};
-  for (const { name, site } of SERVICES) {
+  for (const { name, site, syncedAt } of SERVICES as readonly Service[]) {
     const meta = stored.get(site.key);
     const dueBy = DUE_BY[name];
+    let current = meta?.day === today;
+    let synced: { syncedAt: string | null } | undefined;
+    if (syncedAt) {
+      // A sync nobody can vouch for is not a healthy one.
+      const at = await syncedAt(env).catch((error) => {
+        console.error(`Reading the last ${name} sync failed`, error);
+        return null;
+      });
+      current &&= at !== null && isoToday(new Date(at)) === today;
+      synced = { syncedAt: at === null ? null : new Date(at).toISOString() };
+    }
     views[name] = {
       day: meta?.day ?? null,
       changedAt: meta ? new Date(meta.changedAt).toISOString() : null,
-      overdue: dueBy !== undefined && minute >= dueBy && meta?.day !== today,
+      ...synced,
+      overdue: dueBy !== undefined && minute >= dueBy && !current,
     };
   }
   const ok = Object.values(views).every((view) => !view.overdue);

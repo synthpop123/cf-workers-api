@@ -396,6 +396,14 @@ export interface SyncResult {
   priceCount: number;
 }
 
+/** When a sync last ran to its end (epoch ms), or null when none has. */
+export async function lastSync(env: Env): Promise<number | null> {
+  const row = await env.SWITCH_DB.prepare(
+    `SELECT finished_at FROM sync_runs WHERE status = 'ok' ORDER BY started_at DESC LIMIT 1`
+  ).first<{ finished_at: number | null }>();
+  return row?.finished_at ?? null;
+}
+
 export async function runSync(env: Env): Promise<SyncResult> {
   const syncId = crypto.randomUUID();
   const startedAt = Date.now();

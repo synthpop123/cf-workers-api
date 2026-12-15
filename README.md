@@ -65,7 +65,7 @@ Reads are public (`Access-Control-Allow-Origin: *`), serve `Cache-Control: no-ca
 | `GET /now/site` | `{listen, film, tokens, portfolio}` for the homepage Now section |
 | `GET /homelab/site` | `{hosts: [{name, status, seenAt, cpu, memory, disk, load, bootedAt, cores, memoryBytes, arch, os, health, containers}]}` |
 | `GET /misc` | `{"flights":…,"movies":…,"music":…,"portfolio":…,"switch":…}` (each view or `null`) |
-| `GET /health` | `{"ok", "services", "views"}`; `503` when a scheduled view is overdue |
+| `GET /health` | `{"ok", "services", "views"}`; `503` when a scheduled view is overdue, judged for Switch by its last successful sync (`syncedAt`) |
 
 Writes require a bearer token:
 
@@ -73,7 +73,7 @@ Writes require a bearer token:
 |---|---|---|
 | `POST /tokens/api/submit` | `TOKENS_API_TOKEN` | CLI submission (`TOKENS_API_URL=https://api.lkwplus.com/tokens`) |
 | `GET /tokens/api/auth/token` | `TOKENS_API_TOKEN` | `tokens login --token` |
-| `DELETE /tokens/api/settings/submitted-data` | `TOKENS_API_TOKEN` | wipe submitted token data & backups |
+| `DELETE /tokens/api/settings/submitted-data` | `TOKENS_API_TOKEN` | wipe submitted token data, backups & the views showing it |
 | `POST /tokens/quota/{codex,claude,opencode}` | `TOKENS_API_TOKEN` | subscription quota report |
 | `POST /switch/sync` | `SWITCH_API_TOKEN` | trigger Switch sync now |
 

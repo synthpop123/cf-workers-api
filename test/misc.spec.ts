@@ -1,6 +1,7 @@
-import { env } from "cloudflare:test";
+import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { store } from "../src/lib/snapshot";
+import { handleMisc, SECTION_BUDGET_MS } from "../src/misc";
 import { flightsSite } from "../src/services/flights";
 import { moviesSite } from "../src/services/movies";
 import { musicSite } from "../src/services/music";
@@ -46,6 +47,51 @@ describe("GET /misc", () => {
     const body = await (await call("/misc")).json<Record<string, unknown>>();
     expect(body.music).toBeNull();
     expect(body.flights).not.toBeNull();
+    expect(logged).toHaveBeenCalled();
+  });
+
+  it("nulls only the section whose stored copy cannot be read", async () => {
+    const logged = captureErrors();
+    await seed();
+    const get = env.CACHE.getWithMetadata.bind(env.CACHE) as (...args: any[]) => Promise<any>;
+    vi.spyOn(env.CACHE, "getWithMetadata").mockImplementation((async (
+      key: string,
+      ...rest: any[]
+    ) => {
+      if (key === musicSite.key) throw new Error("KV GET failed: 500");
+      return get(key, ...rest);
+    }) as any);
+    const response = await call("/misc");
+    expect(response.status).toBe(200);
+    const body = await response.json<Record<string, unknown>>();
+    expect(body.music).toBeNull();
+    expect(body.flights).not.toBeNull();
+    expect(body.portfolio).not.toBeNull();
+    expect(logged).toHaveBeenCalled();
+  });
+
+  it("does not wait past its budget for a first composition, which still lands", async () => {
+    const logged = captureErrors();
+    await seed();
+    await env.CACHE.delete(musicSite.key);
+    let answer!: (text: string) => void;
+    vi.spyOn(musicSite, "compose").mockReturnValue(new Promise((resolve) => (answer = resolve)));
+    vi.useFakeTimers({ toFake: ["setTimeout", "clearTimeout"] });
+    try {
+      const ctx = createExecutionContext();
+      const pending = handleMisc(new Request("https://api.test/misc"), env, ctx);
+      // Past the KV reads, to the point where the composition is awaited.
+      await vi.waitFor(() => expect(musicSite.compose).toHaveBeenCalled());
+      await vi.advanceTimersByTimeAsync(SECTION_BUDGET_MS);
+      const body = await (await pending).json<Record<string, unknown>>();
+      expect(body.music).toBeNull();
+      expect(body.flights).not.toBeNull();
+      answer('{"late":true}');
+      await waitOnExecutionContext(ctx);
+      expect(await env.CACHE.get(musicSite.key)).toBe('{"late":true}');
+    } finally {
+      vi.useRealTimers();
+    }
     expect(logged).toHaveBeenCalled();
   });
 
