@@ -13,7 +13,7 @@
  */
 
 import { fetchOk, TIME_ZONE } from "../../lib/http";
-import { isNumber, isRecord, textOrNull } from "../../lib/narrow";
+import { isNumber, isRecord, narrowRows, textOrNull } from "../../lib/narrow";
 
 /** Ghostfolio computes holdings and cold histories on request; give it
  *  longer than the usual upstream timeout. */
@@ -96,18 +96,15 @@ function narrowCloses(body: unknown): GfCloses {
   if (!isRecord(body) || !isNumber(body.marketPrice) || !Array.isArray(body.historicalData)) {
     throw new Error("Ghostfolio symbol has no price or history");
   }
-  const closes: GfCloses["closes"] = [];
-  for (const item of body.historicalData) {
-    if (
-      isRecord(item) &&
-      typeof item.date === "string" &&
-      DAY_RE.test(item.date) &&
-      isNumber(item.value) &&
-      item.value > 0
-    ) {
-      closes.push({ date: item.date.slice(0, 10), close: item.value });
-    }
-  }
+  const closes = narrowRows("Ghostfolio closes", body.historicalData, (item) =>
+    isRecord(item) &&
+    typeof item.date === "string" &&
+    DAY_RE.test(item.date) &&
+    isNumber(item.value) &&
+    item.value > 0
+      ? { date: item.date.slice(0, 10), close: item.value }
+      : null
+  );
   return { marketPrice: body.marketPrice, closes };
 }
 

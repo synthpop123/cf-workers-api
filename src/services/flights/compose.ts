@@ -10,6 +10,7 @@
  * so a PNR in a note or a seat number has no path into it.
  */
 
+import { narrowRows } from "../../lib/narrow";
 import type { AirTrailAirport, AirTrailFlight } from "./airtrail";
 
 export const SITE_VERSION = 3;
@@ -147,12 +148,13 @@ export function composeSite(upstream: AirTrailFlight[], today: string): Site {
     return entry;
   };
 
-  const rows = upstream.filter(
-    (flight) =>
-      typeof flight.date === "string" &&
-      DATE_RE.test(flight.date) &&
-      hasPlace(flight.from) &&
-      hasPlace(flight.to)
+  const rows = narrowRows("AirTrail flights", upstream, (flight) =>
+    typeof flight.date === "string" &&
+    DATE_RE.test(flight.date) &&
+    hasPlace(flight.from) &&
+    hasPlace(flight.to)
+      ? flight
+      : null
   );
 
   const routes = new Map<string, SiteRoute & { timed: number; total: number }>();

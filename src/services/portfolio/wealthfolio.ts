@@ -12,7 +12,7 @@
  */
 
 import { fetchOk, fetchUpstream } from "../../lib/http";
-import { isNumber, isRecord, textOrNull } from "../../lib/narrow";
+import { isNumber, isRecord, narrowRows, textOrNull } from "../../lib/narrow";
 
 /** A tool that values a whole history takes a while on a cold server. */
 const WEALTHFOLIO_TIMEOUT_MS = 20_000;
@@ -207,10 +207,11 @@ function narrowCash(body: unknown): Map<string, WfCash[]> {
     if (!id || !home || !isNumber(total)) {
       throw new Error("Wealthfolio cash entry lacks an account, currency or total");
     }
-    const balances = list(account, "balances", "cash entry").flatMap((balance) => {
+    const entries = list(account, "balances", "cash entry");
+    const balances = narrowRows("Wealthfolio cash balances", entries, (balance) => {
       const currency = isRecord(balance) ? textOrNull(balance.currency) : null;
       const amount = isRecord(balance) ? balance.amount : null;
-      return currency && isNumber(amount) ? [{ currency, amount }] : [];
+      return currency && isNumber(amount) ? { currency, amount } : null;
     });
     const homeValue = balances
       .filter((balance) => balance.currency === home)

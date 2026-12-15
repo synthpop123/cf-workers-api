@@ -12,6 +12,7 @@
 ## Domain invariants (beyond automated checks)
 
 - **Narrow every upstream field-by-field**: build public bodies from hand-narrowed slices (`lib/narrow.ts`) so upstream renames fail loudly (composition error or `400`) and private fields (device ids, account identity, PNRs, seats, serials, unlock codes, money amounts) are dropped structurally. Pin redaction in tests.
+- **Empty is not unread**: an upstream list where no row fits is a changed shape and must throw (`narrowRows`); only a list that arrives empty is empty.
 - **Never key plain objects by request or upstream input**: use `Map`, or `Object.create(null)` where serializing to JSON (prevents `constructor`/`toString`/`__proto__` bugs).
 - **KV write budget**: 1,000 writes/day account-wide on free plan. Keep `store` skip-on-unchanged-bytes intact; pass `known` (`linkedKeys`) to `lib/images.ts` to avoid redundant R2 lookups. Failed image mirrors omit the image and never fail composition or sync.
 - **Set-based D1 writes**: pass changed rows as JSON parameters expanded with `json_each` in one atomic batch (50-query free-plan cap per invocation).

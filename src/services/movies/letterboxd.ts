@@ -5,7 +5,10 @@
  * anchored patterns rather than an XML parser the runtime doesn't have.
  *
  * Only diary entries are kept — items with a `letterboxd:watchedDate`.
- * The same feed also carries lists, which have none.
+ * The same feed also carries lists, which have none. An answer that is not
+ * a feed (a maintenance or challenge page under a 200), or a feed whose
+ * items hold no entry at all, fails the read: an empty diary is a channel
+ * with no items.
  */
 
 import { fetchOk } from "../../lib/http";
@@ -93,5 +96,11 @@ export async function fetchDiary(user: string): Promise<DiaryEntry[]> {
   const response = await fetchOk("Letterboxd", feedUrl(user), {
     headers: { Accept: "application/rss+xml, application/xml" },
   });
-  return parseFeed(await response.text());
+  const xml = await response.text();
+  if (!/<rss[\s>][\s\S]*<channel>/.test(xml)) throw new Error("Letterboxd answered no RSS feed");
+  const entries = parseFeed(xml);
+  if (entries.length === 0 && xml.includes("<item>")) {
+    throw new Error("Letterboxd feed has items but no diary entry could be read");
+  }
+  return entries;
 }

@@ -8,7 +8,7 @@
  */
 
 import { fetchOk, TIME_ZONE } from "../../lib/http";
-import { isNumber, isRecord } from "../../lib/narrow";
+import { isNumber, isRecord, narrowRows } from "../../lib/narrow";
 
 export interface KoitoStats {
   listen_count: number;
@@ -76,10 +76,10 @@ export function narrowActivity(body: unknown): KoitoDay[] {
   if (!isRecord(body) || !Array.isArray(body.activity)) {
     throw new Error("Koito activity has no series");
   }
-  return body.activity.flatMap((day): KoitoDay[] =>
+  return narrowRows("Koito activity", body.activity, (day): KoitoDay | null =>
     isRecord(day) && typeof day.start_time === "string" && isNumber(day.listens)
-      ? [{ start_time: day.start_time, listens: day.listens }]
-      : []
+      ? { start_time: day.start_time, listens: day.listens }
+      : null
   );
 }
 
@@ -87,28 +87,26 @@ export function narrowListens(body: unknown): KoitoListen[] {
   if (!isRecord(body) || !Array.isArray(body.items)) {
     throw new Error("Koito listens has no items");
   }
-  return body.items.flatMap((item): KoitoListen[] => {
-    if (!isRecord(item) || typeof item.time !== "string" || !isRecord(item.track)) return [];
+  return narrowRows("Koito listens", body.items, (item): KoitoListen | null => {
+    if (!isRecord(item) || typeof item.time !== "string" || !isRecord(item.track)) return null;
     const { id, title, artists, image } = item.track;
-    if (!isNumber(id) || typeof title !== "string" || title === "") return [];
-    return [
-      {
-        time: item.time,
-        track: {
-          id,
-          title,
-          artists: (Array.isArray(artists) ? artists : []).flatMap((artist) =>
-            isRecord(artist) && typeof artist.name === "string" ? [{ name: artist.name }] : []
-          ),
-          image: isRecord(image)
-            ? {
-                small: typeof image.small === "string" ? image.small : undefined,
-                medium: typeof image.medium === "string" ? image.medium : undefined,
-              }
-            : null,
-        },
+    if (!isNumber(id) || typeof title !== "string" || title === "") return null;
+    return {
+      time: item.time,
+      track: {
+        id,
+        title,
+        artists: (Array.isArray(artists) ? artists : []).flatMap((artist) =>
+          isRecord(artist) && typeof artist.name === "string" ? [{ name: artist.name }] : []
+        ),
+        image: isRecord(image)
+          ? {
+              small: typeof image.small === "string" ? image.small : undefined,
+              medium: typeof image.medium === "string" ? image.medium : undefined,
+            }
+          : null,
       },
-    ];
+    };
   });
 }
 
