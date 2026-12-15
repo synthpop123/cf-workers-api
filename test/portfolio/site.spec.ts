@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { refresh } from "../../src/lib/snapshot";
 import { portfolioSite } from "../../src/services/portfolio";
 import { SITE_VERSION } from "../../src/services/portfolio/compose";
+import { objectKey } from "../../src/services/portfolio/logos";
 import { HISTORY_START } from "../../src/services/portfolio/wealthfolio";
 import { call, captureErrors, imageResponse } from "../helpers";
 
@@ -243,5 +244,12 @@ describe("GET /portfolio/site", () => {
     asked.length = 0;
     await refresh(env, portfolioSite);
     expect(asked.some((path) => path.startsWith("img.logo.dev/ticker/MSFT"))).toBe(false);
+  });
+});
+
+describe("logo keys", () => {
+  it("move when a logo's revision is raised, which is what re-copies it", () => {
+    expect(objectKey("logos", "VOO", new Map())).toBe("portfolio/logos/VOO-96.webp");
+    expect(objectKey("logos", "VOO", new Map([["VOO", 2]]))).toBe("portfolio/logos/VOO-r2-96.webp");
   });
 });

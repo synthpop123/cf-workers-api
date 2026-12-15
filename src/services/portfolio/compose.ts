@@ -92,14 +92,28 @@ export function marketSession(at: Date): string {
  * session closes in the Shanghai night, so from midnight until the next
  * open that last day is the previous session again under a later date: a
  * flat step at the end of every line. So every day from `session` on is
- * folded into one day dated `session`, carrying the latest value and
- * contribution.
+ * folded into one day dated `session`, carrying the latest value.
+ *
+ * Money is not folded with it: a quote belongs to a session, a deposit to
+ * the day it was made. One made after `session` (over a weekend, say) was
+ * never at work in it, and counted there it would dilute that session's
+ * return until the next open put it back on its own day — a closed day
+ * whose figure moved with the clock. So the folded day keeps the money in
+ * as of `session`, the later flow comes off the value too, and both show
+ * up with the next session. Empty when the money first went in after
+ * `session`: the account has no session yet.
  */
 export function toSessions(history: WfDay[], session: string): WfDay[] {
-  const at = history.findIndex((day) => day.date >= session);
   const last = history.at(-1);
-  if (at === -1 || !last || last.date === session) return history;
-  return [...history.slice(0, at), { ...last, date: session }];
+  if (!last || last.date <= session) return history;
+  const through = history.filter((day) => day.date <= session);
+  const standing = through.at(-1);
+  if (!standing) return [];
+  const later = last.invested - standing.invested;
+  return [
+    ...through.filter((day) => day.date < session),
+    { date: session, value: last.value - later, invested: standing.invested },
+  ];
 }
 
 /**
@@ -165,7 +179,8 @@ const shift = (day: string, delta: number) => {
  * opening a one-day step: what was put in since a range's start, each
  * day's return and the benchmark bought with the same money all come
  * out as they do from the daily days. A week's withdrawal and deposit
- * folded into one step would net out — and read as gain or loss.
+ * folded into one step would net out — and read as gain or loss. (Two
+ * over one weekend do net out, rightly: nothing traded between them.)
  */
 export function axis(indexed: string[], ledgers: WfDay[][] = []): string[] {
   const days = indexed.filter((day, i) => i === 0 || isWeekday(day));

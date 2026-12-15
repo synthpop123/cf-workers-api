@@ -202,7 +202,51 @@ describe("toSessions", () => {
       [day("2026-10-20", 100, 100), day("2026-10-21", 101, 100), day("2026-10-22", 152, 150)],
       "2026-10-21"
     );
-    expect(folded).toEqual([day("2026-10-20", 100, 100), day("2026-10-21", 152, 150)]);
+    // The 50 put in on the 22nd waits for the 22nd's session.
+    expect(folded).toEqual([day("2026-10-20", 100, 100), day("2026-10-21", 102, 100)]);
+  });
+
+  it("dates the fold by the session even when the ledger skipped that day", () => {
+    const folded = toSessions(
+      [day("2026-10-20", 100, 100), day("2026-10-22", 102, 100)],
+      "2026-10-21"
+    );
+    expect(folded).toEqual([day("2026-10-20", 100, 100), day("2026-10-21", 102, 100)]);
+  });
+
+  it("leaves out an account first funded after the session", () => {
+    expect(toSessions([day("2026-10-24", 500, 500)], "2026-10-23")).toEqual([]);
+  });
+
+  // Friday up 10%, then 9,000 in or 600 out on the Saturday. Whenever it
+  // is looked at, a session that closed reads the same.
+  it.each([
+    ["a deposit", 10_100, 10_000],
+    ["a withdrawal", 500, 400],
+  ])("does not let %s over the weekend rewrite Friday", (_, value, invested) => {
+    const ledger = [
+      day("2026-10-20", 0, 0),
+      day("2026-10-21", 1000, 1000),
+      day("2026-10-22", 1000, 1000),
+      day("2026-10-23", 1100, 1000), // Friday
+      day("2026-10-24", value, invested),
+      day("2026-10-25", value, invested),
+      day("2026-10-26", value, invested), // Monday
+    ];
+    const friday = (through: string, session: string) => {
+      const seen = ledger.filter(({ date }) => date <= through);
+      return bestDays(growthIndex(toSessions(seen, session))).find(
+        ({ date }) => date === "2026-10-23"
+      );
+    };
+    const looks = [
+      friday("2026-10-23", "2026-10-23"), // Friday night
+      friday("2026-10-24", "2026-10-23"),
+      friday("2026-10-25", "2026-10-23"),
+      friday("2026-10-26", "2026-10-23"), // Monday, before the open
+      friday("2026-10-26", "2026-10-26"), // and after it
+    ];
+    expect(looks).toEqual(looks.map(() => ({ date: "2026-10-23", change: 0.1 })));
   });
 
   it("leaves a history that ends on the session alone", () => {

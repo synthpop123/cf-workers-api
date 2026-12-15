@@ -6,7 +6,10 @@
  * The page draws a logo at 28px; 96×96 WebP covers that at 3×. A ticker's
  * logo almost never changes, so the key is the ticker and the size alone:
  * it is copied once, and a key the previous body already links is taken
- * as stored without asking R2. To pick up a new logo, delete the object.
+ * as stored without asking R2. Nothing in the source URL says when the
+ * artwork did change, so that is said by hand: raise the entry in
+ * `REVISIONS`, which makes a new key. (Deleting the object would not do:
+ * the body still links it, and browsers hold it as immutable for a year.)
  *
  * `fallback=404` makes an unknown ticker a miss rather than logo.dev's
  * lettered placeholder, so the page draws its own monogram instead.
@@ -21,10 +24,24 @@ import { BROKERS } from "./compose";
 const SIZE: Size = { width: 96, height: 96 };
 const TICKER_RE = /^[A-Z0-9][A-Z0-9.-]{0,15}$/;
 
+/** How many times a logo has been replaced, by ticker or broker domain;
+ *  absent means never. */
+const REVISIONS: ReadonlyMap<string, number> = new Map([]);
+
+/** The object key of a logo at its current revision. */
+export function objectKey(
+  folder: "logos" | "brokers",
+  name: string,
+  revisions: ReadonlyMap<string, number> = REVISIONS
+): string {
+  const revision = revisions.get(name);
+  return `portfolio/${folder}/${name}${revision ? `-r${revision}` : ""}-${SIZE.width}.webp`;
+}
+
 /** The object key for a ticker, or null for one that isn't a plain
  *  exchange ticker (a fund ISIN, a crypto id). */
 export function logoKey(symbol: string): string | null {
-  return TICKER_RE.test(symbol) ? `portfolio/logos/${symbol}-${SIZE.width}.webp` : null;
+  return TICKER_RE.test(symbol) ? objectKey("logos", symbol) : null;
 }
 
 function logoDev(path: string, token: string): string {
@@ -65,7 +82,7 @@ export async function mirrorBrokers(
         id,
         await mirrored(
           env,
-          `portfolio/brokers/${domain}-${SIZE.width}.webp`,
+          objectKey("brokers", domain),
           logoDev(encodeURIComponent(domain), env.LOGO_DEV_TOKEN),
           known
         ),
