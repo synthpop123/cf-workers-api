@@ -11,9 +11,16 @@
  *     (see merge.ts) still guarantee comparability.
  *   - Pre-v2 payload shapes are not supported: no "sources"/"source" key
  *     renames and no per-day timestampMs (the current CLI sends neither).
+ *
+ * **A count that is missing is never read as zero.** Under a full-coverage
+ * manifest an empty day deletes what is stored for it (merge.ts), so a day
+ * may be empty only by saying so: `clients: []` beside a zero total. An
+ * absent or renamed field is an error, not an empty day — the CLI sends
+ * every one of these on every row.
  */
 
 import { DATE_RE } from "../../lib/http";
+import { isNumber, isRecord } from "../../lib/narrow";
 
 export interface TokenBreakdown {
   input: number;
@@ -189,6 +196,15 @@ function isLegacyTokenlessCursorClient(c: ClientContribution): boolean {
   );
 }
 
+const TOKEN_FIELDS = ["input", "output", "cacheRead", "cacheWrite", "reasoning"] as const;
+
+/** The first token count a row leaves out, or null when it has them all. */
+function missingTokenField(raw: unknown): string | null {
+  if (!isRecord(raw)) return "tokens";
+  const field = TOKEN_FIELDS.find((name) => !isNumber(raw[name]));
+  return field ? `tokens.${field}` : null;
+}
+
 function coerceBreakdown(raw: unknown): TokenBreakdown {
   const t = (raw ?? {}) as Record<string, unknown>;
   return {
@@ -239,11 +255,23 @@ export function validatePayload(payload: SubmissionPayload): ValidationResult {
     seenDates.add(day.date);
     if (day.date > maxDateStr) errors.push(`Future date found in contributions: ${day.date}`);
 
-    if (!Array.isArray(day.clients)) day.clients = [];
+    if (!Array.isArray(day.clients)) {
+      errors.push(`Day ${day.date}: clients must be an array`);
+      continue;
+    }
+    if (!isRecord(day.totals) || !isNumber(day.totals.tokens) || !isNumber(day.totals.cost)) {
+      errors.push(`Day ${day.date}: totals must carry tokens and cost`);
+      continue;
+    }
     const coercedClients: ClientContribution[] = [];
     for (const c of day.clients) {
       if (!c || typeof c !== "object" || typeof c.client !== "string" || c.client.trim() === "") {
         errors.push(`Day ${day.date}: malformed client row`);
+        continue;
+      }
+      const missing = missingTokenField(c.tokens) ?? (isNumber(c.cost) ? null : "cost");
+      if (missing) {
+        errors.push(`Client ${c.client} on ${day.date}: ${missing} is not a number`);
         continue;
       }
       const row: ClientContribution = {
@@ -265,11 +293,10 @@ export function validatePayload(payload: SubmissionPayload): ValidationResult {
     }
     day.clients = coercedClients;
 
-    const totals = (day.totals ?? {}) as { tokens?: number; cost?: number; messages?: number };
     day.totals = {
-      tokens: asNonNegativeInt(totals.tokens),
-      cost: asNonNegativeNumber(totals.cost),
-      messages: asNonNegativeInt(totals.messages),
+      tokens: asNonNegativeInt(day.totals.tokens),
+      cost: asNonNegativeNumber(day.totals.cost),
+      messages: asNonNegativeInt(day.totals.messages),
     };
 
     // Day-level consistency (official: errors, not warnings).
@@ -283,19 +310,20 @@ export function validatePayload(payload: SubmissionPayload): ValidationResult {
       }
     }
 
-    if (day.clients.length > 0) {
-      const clientTokens = day.clients.reduce((s, c) => s + tokenTotal(c.tokens), 0);
-      const clientCost = day.clients.reduce((s, c) => s + c.cost, 0);
-      if (exceedsTolerance(clientTokens, day.totals.tokens, TOKEN_REL_TOL, TOKEN_ABS_TOL)) {
-        errors.push(
-          `Day ${day.date}: client tokens (${clientTokens}) do not match total (${day.totals.tokens})`
-        );
-      }
-      if (exceedsTolerance(clientCost, day.totals.cost, COST_REL_TOL, COST_ABS_TOL)) {
-        errors.push(
-          `Day ${day.date}: client cost (${clientCost.toFixed(2)}) does not match total (${day.totals.cost.toFixed(2)})`
-        );
-      }
+    // Run on a day with no rows too (the official server skips it there):
+    // a total with nothing under it is a day that lost its rows, not an
+    // empty one.
+    const clientTokens = day.clients.reduce((s, c) => s + tokenTotal(c.tokens), 0);
+    const clientCost = day.clients.reduce((s, c) => s + c.cost, 0);
+    if (exceedsTolerance(clientTokens, day.totals.tokens, TOKEN_REL_TOL, TOKEN_ABS_TOL)) {
+      errors.push(
+        `Day ${day.date}: client tokens (${clientTokens}) do not match total (${day.totals.tokens})`
+      );
+    }
+    if (exceedsTolerance(clientCost, day.totals.cost, COST_REL_TOL, COST_ABS_TOL)) {
+      errors.push(
+        `Day ${day.date}: client cost (${clientCost.toFixed(2)}) does not match total (${day.totals.cost.toFixed(2)})`
+      );
     }
 
     // Cost-without-tokens guard with the Cursor premium-tool-call carve-out.

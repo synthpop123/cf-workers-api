@@ -28,7 +28,8 @@ import {
 } from "./merge";
 import { refresh } from "../../lib/snapshot";
 import { tokensSite } from "./site";
-import { ensureDailyBackup, wipeArchive } from "./backup";
+import { republishNow } from "../now";
+import { archive, ensureDailyBackup, wipeArchive } from "./backup";
 import { STATE_SQL, bump, bumpForWipe, guard, readState, type TokensState } from "./state";
 
 interface StoredUsageRow {
@@ -438,27 +439,6 @@ async function accountMetrics(db: D1Database) {
 /** Merges per submission before giving up on a busy store (503). */
 const SUBMIT_ATTEMPTS = 3;
 
-/**
- * Put the raw payload, then take it back if a wipe committed after this
- * submission did: the put can land after the wipe listed the bucket, and
- * the wipe is a promise that nothing submitted before it survives.
- */
-async function archiveRaw(
-  env: Env,
-  { deviceId, submissionId, receivedAt }: Submission,
-  rawBody: string,
-  committed: number
-): Promise<void> {
-  const key = `raw/${deviceId}/latest.json`;
-  await env.TOKENS_ARCHIVE.put(key, rawBody, {
-    httpMetadata: { contentType: "application/json" },
-    customMetadata: { submissionId, receivedAt: String(receivedAt) },
-  });
-  if ((await readState(env.TOKENS_DB)).wiped > committed) {
-    await env.TOKENS_ARCHIVE.delete(key);
-  }
-}
-
 export async function handleSubmit(
   request: Request,
   env: Env,
@@ -519,12 +499,15 @@ export async function handleSubmit(
     return json({ error: "Other writes kept landing during this submission; retry it" }, 503);
   }
   const { device } = accepted;
-  const committed = device.generation + 1;
-
   // Archive the accepted payload verbatim. Submissions are full rescans,
   // so the latest one per device reproduces its whole history — enough to
   // replay-rebuild after a schema change (daily R2 exports cover the rest).
-  ctx.waitUntil(archiveRaw(env, submission, rawBody, committed));
+  ctx.waitUntil(
+    archive(env, `raw/${deviceId}/latest.json`, rawBody, device.generation + 1, {
+      submissionId: submission.submissionId,
+      receivedAt: String(submission.receivedAt),
+    })
+  );
 
   // Submissions are the only event that changes the data, so they drive
   // the KV site payload and the daily R2 export directly — devices report
@@ -555,10 +538,10 @@ export async function handleAuthToken(request: Request, env: Env): Promise<Respo
  * across all three stores: the five D1 tables (the reported quota plans
  * name the account's subscriptions, so they go too), every R2 object
  * (raw payload archives and daily exports reproduce submitted data), and
- * the precomposed KV site payload, which is recomposed synchronously so the public dashboard
- * never serves deleted data after the CLI has been told the deletion
- * succeeded. Runs unconditionally, so a retry completes whatever a
- * failed earlier attempt left behind.
+ * the KV views that show it — /tokens/site and the home page's /now/site,
+ * which keeps its own copy of the token totals — both recomposed before
+ * the CLI is told the deletion succeeded. Runs unconditionally, so a retry
+ * completes whatever a failed earlier attempt left behind.
  */
 export async function handleDeleteSubmittedData(request: Request, env: Env): Promise<Response> {
   if (!(await isAuthorized(request, env.TOKENS_API_TOKEN))) {
@@ -579,6 +562,6 @@ export async function handleDeleteSubmittedData(request: Request, env: Env): Pro
     bumpForWipe(env.TOKENS_DB),
   ]);
   await wipeArchive(env);
-  await refresh(env, tokensSite);
+  await republishNow(env, await refresh(env, tokensSite));
   return json({ deleted: n > 0, deletedSubmissions: n });
 }

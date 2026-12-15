@@ -8,10 +8,13 @@
 
 import { createExecutionContext, env, waitOnExecutionContext } from "cloudflare:test";
 import { beforeEach, describe, expect, it } from "vitest";
+import { isoToday, shiftDays } from "../../src/lib/http";
 import { refresh, type Snapshot } from "../../src/lib/snapshot";
 import type { SubmissionPayload } from "../../src/services/tokens/payload";
+import { ensureDailyBackup } from "../../src/services/tokens/backup";
 import { tokensSite } from "../../src/services/tokens/site";
 import { handleSubmit } from "../../src/services/tokens/submit";
+import { nowSite } from "../../src/services/now";
 import { AUTH, call, DEVICE_ID, reset, submissionPayload, submit } from "./helpers";
 
 beforeEach(() => reset());
@@ -197,5 +200,94 @@ describe("work started before a wipe", () => {
     });
     expect(response.status).toBe(200);
     expect((await env.TOKENS_ARCHIVE.list({ prefix: "raw/" })).objects).toHaveLength(0);
+  });
+
+  it("takes back a daily export the wipe already passed", async () => {
+    await submit();
+    const backups = async () =>
+      (await env.TOKENS_ARCHIVE.list({ prefix: "backup/" })).objects.map(({ key }) => key);
+    await env.TOKENS_ARCHIVE.delete(await backups()); // the export has yet to run today
+
+    // The export has read the 1,500 tokens when the wipe runs to the end.
+    const db = env.TOKENS_DB;
+    const racing = {
+      ...env,
+      TOKENS_DB: {
+        prepare: (query: string) => db.prepare(query),
+        batch: async (statements: D1PreparedStatement[]) => {
+          const rows = await db.batch(statements);
+          expect((await wipe()).status).toBe(200);
+          return rows;
+        },
+      } as unknown as D1Database,
+    } as Env;
+    await ensureDailyBackup(racing);
+    expect(await backups()).toEqual([]);
+
+    // Data submitted after the wipe is exported as ever.
+    await submit();
+    expect(await backups()).toHaveLength(1);
+  });
+
+  it("leaves no deleted totals on the home page's view", async () => {
+    const today = isoToday();
+    const payload = submissionPayload();
+    payload.contributions![0].date = shiftDays(today, -1);
+    payload.contributions![1].date = today;
+    payload.meta!.dateRange = undefined;
+    await submit(payload);
+    await refresh(env, nowSite);
+    const week = async () =>
+      (JSON.parse((await env.CACHE.get(nowSite.key))!) as { tokens: { week: { tokens: number } } })
+        .tokens.week.tokens;
+    expect(await week()).toBe(1500);
+    expect((await wipe()).status).toBe(200);
+    expect(await week()).toBe(0);
+  });
+});
+
+describe("a full-coverage report that lost its rows", () => {
+  const coverage = (): SubmissionPayload => ({
+    ...submissionPayload(),
+    clientManifest: {
+      schemaVersion: 1,
+      clients: [
+        {
+          client: "cursor",
+          parserRevision: 3,
+          coverage: { mode: "full", start: "2026-07-01", end: "2026-07-31" },
+        },
+      ],
+    },
+  });
+
+  it.each<[string, (day: any) => void]>([
+    ["no clients field", (day) => delete day.clients],
+    ["clients of another type", (day) => (day.clients = {})],
+    ["an empty list under a non-zero total", (day) => (day.clients = [])],
+    [
+      "every count renamed",
+      (day) => {
+        day.clients[0].tokens = { inputTokens: 1000 };
+        day.clients[0].cost = 0;
+        day.totals = { tokenCount: 1000 };
+      },
+    ],
+  ])("is refused with %s, and deletes nothing", async (_, damage) => {
+    await submit();
+    const payload = coverage();
+    damage(payload.contributions![0]);
+    expect((await submit(payload)).status).toBe(400);
+    expect(await cursorTokens()).toBe(1000);
+  });
+
+  it("still empties a day that says it is empty", async () => {
+    await submit();
+    const payload = coverage();
+    payload.contributions![0].clients = [];
+    payload.contributions![0].totals = { tokens: 0, cost: 0, messages: 0 };
+    payload.summary = { ...payload.summary, totalTokens: 500, totalCost: 0.3 };
+    expect((await submit(payload)).status).toBe(200);
+    expect(await cursorTokens()).toBe(0);
   });
 });

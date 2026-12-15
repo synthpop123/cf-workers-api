@@ -18,7 +18,7 @@
 
 import { shiftDays } from "../../lib/http";
 import type { Service } from "../../lib/service";
-import { read, type Snapshot, type Stored } from "../../lib/snapshot";
+import { read, refresh, type Snapshot, type Stored } from "../../lib/snapshot";
 import type { Site as MoviesSite, SiteFilm } from "../movies/compose";
 import { moviesSite } from "../movies";
 import type { Site as MusicSite, SiteListen } from "../music/compose";
@@ -209,32 +209,47 @@ let composed: { from: string; text: string } | null = null;
 const parsed = <T>(entry: Stored | null): T | null =>
   entry ? (JSON.parse(entry.text) as T) : null;
 
+/** `tokens`, when given, is the tokens view to compose from instead of
+ *  the stored one. */
+async function compose(env: Env, today: string, tokens?: Stored): Promise<string> {
+  // What is stored, of any day: composing a source from here would put
+  // its upstream on this service's clock.
+  const sources = await Promise.all(
+    [musicSite, moviesSite, tokensSite, portfolioSite].map((source) =>
+      source === tokensSite && tokens ? tokens : read(env, source)
+    )
+  );
+  // The heartbeat runs this every five minutes and the sources mostly
+  // have not moved: the same day over the same ETags is the same body,
+  // without parsing four payloads to find that out.
+  const from = [today, ...sources.map((entry) => entry?.meta.etag ?? "-")].join("|");
+  if (composed?.from === from) return composed.text;
+  const [music, movies, usage, portfolio] = sources;
+  const site: Site = {
+    schemaVersion: SITE_VERSION,
+    today,
+    listen: pickListen(parsed<MusicSite>(music)),
+    film: pickFilm(parsed<MoviesSite>(movies)),
+    tokens: pickTokens(parsed<TokensSite>(usage), today),
+    portfolio: pickPortfolio(parsed<PortfolioSite>(portfolio)),
+  };
+  composed = { from, text: JSON.stringify(site) };
+  return composed.text;
+}
+
 export const nowSite: Snapshot = {
   key: "now:site",
   version: SITE_VERSION,
-  compose: async (env, today) => {
-    // What is stored, of any day: composing a source from here would put
-    // its upstream on this service's clock.
-    const sources = await Promise.all(
-      [musicSite, moviesSite, tokensSite, portfolioSite].map((source) => read(env, source))
-    );
-    // The heartbeat runs this every five minutes and the sources mostly
-    // have not moved: the same day over the same ETags is the same body,
-    // without parsing four payloads to find that out.
-    const from = [today, ...sources.map((entry) => entry?.meta.etag ?? "-")].join("|");
-    if (composed?.from === from) return composed.text;
-    const [music, movies, tokens, portfolio] = sources;
-    const site: Site = {
-      schemaVersion: SITE_VERSION,
-      today,
-      listen: pickListen(parsed<MusicSite>(music)),
-      film: pickFilm(parsed<MoviesSite>(movies)),
-      tokens: pickTokens(parsed<TokensSite>(tokens), today),
-      portfolio: pickPortfolio(parsed<PortfolioSite>(portfolio)),
-    };
-    composed = { from, text: JSON.stringify(site) };
-    return composed.text;
-  },
+  compose: (env, today) => compose(env, today),
 };
+
+/**
+ * Publish this view from a tokens view just stored, for the one write that
+ * cannot wait for the heartbeat: a wipe. The body is handed over rather
+ * than read back, and the put is unconditional, because a KV read may
+ * answer with the copy from before the wipe for up to its cache TTL.
+ */
+export const republishNow = (env: Env, tokens: Stored): Promise<Stored> =>
+  refresh(env, { ...nowSite, compose: (e, today) => compose(e, today, tokens) }, undefined, null);
 
 export default { name: "now", site: nowSite } satisfies Service;
