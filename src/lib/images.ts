@@ -43,8 +43,7 @@ export type Mirrored = "copied" | "present" | "failed";
  * it is scaled down to keep, ratio intact and never enlarged (photos).
  */
 export type Size =
-  | { width: number; height: number; fit?: "cover" }
-  | { width: number; fit: "scale-down" };
+  { width: number; height: number; fit?: "cover" } | { width: number; fit: "scale-down" };
 
 /** Ensure `key` holds the image at `source`, shrunk to `size` as WebP.
  *  A key in `known` is taken as stored without asking R2. */
