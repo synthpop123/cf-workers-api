@@ -18,9 +18,4 @@ Follow [Conventional Commits](https://www.conventionalcommits.org): `type(scope)
 
 ## Conventions
 
-- **Service boundaries & snapshots**: routes/KV keys live under `/<name>/…` and `<name>:…`; serve views via `lib/snapshot.ts`, outbound requests via `lib/http.ts` (`test/services.spec.ts` and `test/invariants.spec.ts` enforce these).
-- **Narrow upstreams by hand**: build public bodies field-by-field from typed slices and pin redaction in tests.
-- **No plain-object lookup on untrusted keys**: use `Map` or `Object.create(null)`.
-- **D1 migrations are append-only**; tests run in `workerd` with mocked upstream `fetch`.
-
-See [AGENTS.md](AGENTS.md) for deployment and domain invariants.
+[AGENTS.md](AGENTS.md) holds the invariants the tests can't check, with their reasons: narrowing upstreams, untrusted keys, migrations and the free-plan budgets. The ones they can are in `test/invariants.spec.ts` and `test/services.spec.ts`. Tests run in `workerd` with every upstream mocked, so they need no credentials.

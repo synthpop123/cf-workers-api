@@ -1,20 +1,31 @@
 # Agent notes
 
-## Deploy, migrations & verification
+The Cloudflare Worker behind lkwplus.com, whose source is the sibling checkout `../homepage`.
 
-- **Git-driven deploys**: pushing to `main` deploys to production via Cloudflare Workers Builds (gated by `npm run check`). Never run `npx wrangler deploy` manually (`--dry-run` is fine).
-- **Verify**: `npm run check` (`wrangler types` + Biome + `tsc -p test` + `vitest run` in `workerd`). `npm run format` fixes formatting. Keep `.github/workflows/ci.yml` in step when `check` changes.
-- **D1 migrations are append-only and manual**: after adding one, run `npx wrangler d1 migrations apply <tokens-usage|switch-play> --remote`. Never rename or collapse old files (both DBs have destructive `*_rebuild.sql` in history).
-- **Cron trigger quota**: account-wide free-plan cap is 5 triggers (3 held by other Workers). Stay within 2 triggers in `wrangler.jsonc`; add new pollers as cadences on the existing heartbeat in `src/schedule.ts`.
-- **Cross-repo `/site` contract**: `SITE_VERSION` (`contract/versions.json`) is validated strictly by `lkwplus.com`. On any shape change, **ship this Worker first**, then refresh the homepage decoder and fixture from the live endpoint. Update `lkwplus.com/api` (`homepage/src/pages/api.astro`) and `README.md` when routes or semantics change.
-- **Commits**: Conventional Commits (`type(scope): summary`), explaining *why* in the body.
+## Checks & deploy
 
-## Domain invariants (beyond automated checks)
+- `npm run check` is the whole gate: Workers Builds runs it on every push to `main`, then deploys. Run it before pushing. `npm run format` fixes formatting.
+- Deploy by pushing, not with `wrangler deploy`, which would ship the working tree past that gate (`--dry-run` is fine).
+- `.github/workflows/ci.yml` lists the steps of `check` one by one to run them in parallel, so a new step has to be added there too.
+- **D1 migrations are not part of a deploy.** Apply one before pushing code that needs it: `npx wrangler d1 migrations apply <tokens-usage|switch-play> --remote`. This writes to production data that can't be regenerated, so read the SQL first. Applied files are matched by name: add a new one rather than renaming or collapsing old ones, since a renamed file runs again and some of them drop tables.
+- **`/site` contract**: the homepage accepts exactly one `SITE_VERSION` per view. On a shape change, bump it, push this Worker first, then update the homepage's decoder and fixture from the live endpoint.
+- When routes or their meaning change, update `README.md` and `../homepage/src/pages/api.astro`; no check covers the write routes.
+- Commits are Conventional Commits (`type(scope): summary`), with the reason in the body.
 
-- **Narrow every upstream field-by-field**: build public bodies from hand-narrowed slices (`lib/narrow.ts`) so upstream renames fail loudly (composition error or `400`) and private fields (device ids, account identity, PNRs, seats, serials, unlock codes, money amounts) are dropped structurally. Pin redaction in tests.
-- **Empty is not unread**: an upstream list where no row fits is a changed shape and must throw (`narrowRows`); only a list that arrives empty is empty.
-- **Never key plain objects by request or upstream input**: use `Map`, or `Object.create(null)` where serializing to JSON (prevents `constructor`/`toString`/`__proto__` bugs).
-- **KV write budget**: 1,000 writes/day account-wide on free plan. Keep `store` skip-on-unchanged-bytes intact; pass `known` (`linkedKeys`) to `lib/images.ts` to avoid redundant R2 lookups. Failed image mirrors omit the image and never fail composition or sync.
-- **Set-based D1 writes**: pass changed rows as JSON parameters expanded with `json_each` in one atomic batch (50-query free-plan cap per invocation).
-- **Calendar day**: every view composes as of today in `Asia/Shanghai` (`TIME_ZONE` in `lib/http.ts`).
-- **Service notes**: read `src/services/<name>/AGENTS.md` (when present) before editing `tokens`, `portfolio`, `switch`, `homelab`, or `flights`/`music`/`movies`.
+## Free-plan budgets
+
+These are account-wide, so this repo can't show how much is left.
+
+- **Cron triggers**: 5, of which other Workers hold 3 and this one 2. A new poller is a cadence on the heartbeat in `src/schedule.ts`, not a trigger.
+- **KV**: 1,000 writes a day. That is why `store` skips unchanged bytes; a poller whose payload carries a volatile metric defeats it.
+- **D1**: 50 queries per invocation. Send changed rows as one JSON parameter expanded with `json_each`, in one atomic batch.
+
+## Invariants
+
+- **Narrow upstreams field by field** (`lib/narrow.ts`). Spreading an upstream object would publish whatever it adds next, and private fields (device ids, account identity, PNRs, seats, serials, unlock codes, money amounts) are kept out only by never being copied. Pin redaction in tests.
+- **Empty is not unread**: when an upstream list has rows and none fits, its shape changed, so throw (`narrowRows`). Storing the empty result would replace the last good snapshot while `/health` stays green.
+- **Untrusted keys** (from a request or an upstream) go in a `Map`, or an `Object.create(null)` when serialized to JSON. On a plain object, `constructor` or `__proto__` finds something that isn't data.
+- **Images are optional**: a failed mirror omits the image and never fails a composition or sync.
+- **Days are Asia/Shanghai** (`TIME_ZONE` in `lib/http.ts`), while the runtime's clock is UTC. Portfolio returns are the exception: they follow US market sessions.
+
+Some services keep an `AGENTS.md` beside their code with upstream quirks and privacy rules; read it before editing there. For anything in `scripts/tokens/`, read `docs/tokens-reporters.md`, since those files run on other machines and a push doesn't update them.

@@ -86,9 +86,9 @@ Writes require a bearer token:
 
 ## Deployment & Development
 
-Pushing to `main` deploys via Cloudflare Workers Builds (gated by `npm run check`). Two things stay outside Git deploy:
+Pushing to `main` deploys via Cloudflare Workers Builds (gated by `npm run check`). Three things stay outside Git deploy:
 
-- **D1 migrations** (append-only): `npx wrangler d1 migrations apply <tokens-usage|switch-play> --remote`.
+- **D1 migrations** (append-only, applied before pushing the code that needs them): `npx wrangler d1 migrations apply <tokens-usage|switch-play> --remote`.
 - **Secrets**: declared under `secrets.required` in [`wrangler.jsonc`](wrangler.jsonc) (mirrored in `.dev.vars.example`); set in production with `npx wrangler secret put <NAME>`.
 - **Tokens reporters**: per-machine setup and runbook in [docs/tokens-reporters.md](docs/tokens-reporters.md).
 
