@@ -21,3 +21,8 @@ LOGO_DEV_TOKEN=
 # (BESZEL_URL itself is a plain var in wrangler.jsonc).
 BESZEL_EMAIL=
 BESZEL_PASSWORD=
+# Client secret of the app on developer-dashboard.whoop.com (its id is a
+# plain var in wrangler.jsonc).
+WHOOP_CLIENT_SECRET=
+# Bearer token for /whoop/api/* and POST /whoop/connect.
+WHOOP_API_TOKEN=

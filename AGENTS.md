@@ -7,7 +7,7 @@ The Cloudflare Worker behind lkwplus.com, whose source is the sibling checkout `
 - `npm run check` is the whole gate: Workers Builds runs it on every push to `main`, then deploys. Run it before pushing. `npm run format` fixes formatting.
 - Deploy by pushing, not with `wrangler deploy`, which would ship the working tree past that gate (`--dry-run` is fine).
 - `.github/workflows/ci.yml` lists the steps of `check` one by one to run them in parallel, so a new step has to be added there too.
-- **D1 migrations are not part of a deploy.** Apply one before pushing code that needs it: `npx wrangler d1 migrations apply <tokens-usage|switch-play> --remote`. This writes to production data that can't be regenerated, so read the SQL first. Applied files are matched by name: add a new one rather than renaming or collapsing old ones, since a renamed file runs again and some of them drop tables.
+- **D1 migrations are not part of a deploy.** Apply one before pushing code that needs it: `npx wrangler d1 migrations apply <tokens-usage|switch-play|whoop-health> --remote`. This writes to production data that can't be regenerated, so read the SQL first. Applied files are matched by name: add a new one rather than renaming or collapsing old ones, since a renamed file runs again and some of them drop tables.
 - **`/site` contract**: the homepage accepts exactly one `SITE_VERSION` per view. On a shape change, bump it, push this Worker first, then update the homepage's decoder and fixture from the live endpoint.
 - When routes or their meaning change, update `README.md` and `../homepage/src/pages/api.astro`; no check covers the write routes.
 - Commits are Conventional Commits (`type(scope): summary`), with the reason in the body.

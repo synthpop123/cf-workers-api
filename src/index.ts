@@ -12,6 +12,8 @@
  *   /portfolio/* Wealthfolio and Ghostfolio, as returns     (KV + R2)
  *   /now/*       the home page's Now tiles, from the stored
  *                music, movies, tokens and portfolio views      (KV)
+ *   /whoop/*     WHOOP health data: OAuth, webhooks and a keyed
+ *                read API; no public view                       (D1)
  *   /misc        the five /misc snapshots in one response
  *   /health      liveness, and whether each view is as fresh as its
  *                schedule promises
@@ -32,12 +34,14 @@ import { serviceRoutes } from "./lib/service";
 import { handleMisc } from "./misc";
 import { runScheduled } from "./schedule";
 import { SERVICES } from "./services";
+import { whoopRoutes } from "./services/whoop";
 
 /** Where this Worker is documented: a page of the site it serves. */
 const SERVICE_PAGE = "https://lkwplus.com/api";
 
 const router = createRouter([
   ...SERVICES.flatMap(serviceRoutes),
+  ...whoopRoutes,
   ["GET /misc", handleMisc],
   ["GET /health", handleHealth],
   ["GET /", () => new Response(null, { status: 302, headers: { Location: SERVICE_PAGE } })],

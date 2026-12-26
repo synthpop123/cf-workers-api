@@ -19,20 +19,22 @@ flowchart LR
     Wealthfolio["Wealthfolio (MCP)"]
     Ghostfolio["Ghostfolio"]
     Beszel["Beszel hub"]
+    Whoop["WHOOP"]
   end
   subgraph worker[cf-workers-api]
     Router["router"]
     Scheduler["scheduler<br/>(2 cron triggers)"]
-    Services["services/<br/>tokens · switch · flights · music · movies · memos · portfolio · now · homelab"]
+    Services["services/<br/>tokens · switch · flights · music · movies · memos · portfolio · now · homelab · whoop"]
   end
   CLI & Collectors -->|POST /tokens/…| Router
   Scheduler --> Services
   Router --> Services
-  Services -->|history| D1[("D1<br/>tokens-usage · switch-play")]
+  Services -->|history| D1[("D1<br/>tokens-usage · switch-play · whoop-health")]
   Services -->|snapshots| KV[("KV<br/>CACHE")]
   Services -->|artwork, backups| R2[("R2")]
-  Nintendo & AirTrail & Koito & Letterboxd & Wealthfolio & Ghostfolio & Beszel --> Services
+  Nintendo & AirTrail & Koito & Letterboxd & Wealthfolio & Ghostfolio & Beszel & Whoop --> Services
   KV -->|"GET /&lt;service&gt;/site · /misc"| Site["lkwplus.com"]
+  Router -->|"GET /whoop/api/… (key)"| Assistants["AI assistants"]
 ```
 
 ## Services
@@ -48,6 +50,7 @@ flowchart LR
 | [`portfolio`](src/services/portfolio) | self-hosted [Wealthfolio](https://github.com/wealthfolio/wealthfolio) (MCP, returns only) & [Ghostfolio](https://github.com/ghostfolio/ghostfolio) (profiles/closes); logo.dev | R2 `imagebed` (logos) | hourly at :05 |
 | [`now`](src/services/now) | stored `music`, `movies`, `tokens`, and `portfolio` snapshots | — | every 5 min, right after `music` |
 | [`homelab`](src/services/homelab) | self-hosted [Beszel](https://github.com/henrygd/beszel) hub (read-only user) | — | polled every 5 min; stored on health change or every 30 min |
+| [`whoop`](src/services/whoop) | WHOOP developer API (OAuth): cycles, recoveries, sleeps, workouts, body measurements; private, no public view | D1 `whoop-health` | on webhook, within 5 min; polled every 30 min |
 
 ## API
 
@@ -76,11 +79,21 @@ Writes require a bearer token:
 | `DELETE /tokens/api/settings/submitted-data` | `TOKENS_API_TOKEN` | wipe submitted token data, backups & the views showing it |
 | `POST /tokens/quota/{codex,claude,opencode}` | `TOKENS_API_TOKEN` | subscription quota report |
 | `POST /switch/sync` | `SWITCH_API_TOKEN` | trigger Switch sync now |
+| `POST /whoop/connect` | `WHOOP_API_TOKEN` | a link that authorizes this Worker with WHOOP; it returns to `GET /whoop/callback` |
+| `POST /whoop/webhook` | signed with `WHOOP_CLIENT_SECRET` | WHOOP's change events, queued for the next heartbeat |
+
+Health data is private: these reads require `Authorization: Bearer <WHOOP_API_TOKEN>`, for the owner's own assistants. [`/whoop/openapi.json`](https://api.lkwplus.com/whoop/openapi.json) (public) describes them. All but `body` take `?start=&end=` (`YYYY-MM-DD`, both included; 30 days by default, 366 at most).
+
+| Route | Returns |
+|---|---|
+| `GET /whoop/api/days` | recovery, sleep, strain and workouts joined by day |
+| `GET /whoop/api/{cycles,recoveries,sleeps,workouts}` | WHOOP's full records |
+| `GET /whoop/api/body` | height, weight and maximum heart rate, by the day they changed |
 
 ## Architecture
 
 - **Services & snapshots**: each directory under [`src/services/`](src/services) default-exports a [`Service`](src/lib/service.ts) registered in [`src/services/index.ts`](src/services/index.ts). Snapshots ([`src/lib/snapshot.ts`](src/lib/snapshot.ts)) store JSON in KV under `<name>:site` with version/day/etag/changedAt metadata, skip writes when bytes and day are unchanged, serve an earlier day while recomposing in the background, and intentionally omit `caches.default` (cannot be event-invalidated).
-- **Scheduler** ([`src/schedule.ts`](src/schedule.ts)): uses 2 of the account's 5 free-plan cron triggers — `*/5 * * * *` runs heartbeat cadences (`music` → `now`, `memos`, `homelab` every 5m; `flights` hourly; `portfolio` hourly at :05; `movies` every 3h), and `0 1 * * *` runs the Switch sync on its own CPU/subrequest budget.
+- **Scheduler** ([`src/schedule.ts`](src/schedule.ts)): uses 2 of the account's 5 free-plan cron triggers — `*/5 * * * *` runs heartbeat cadences (`music` → `now`, `memos`, `homelab` every 5m; `flights` hourly; `portfolio` hourly at :05; `movies` every 3h; `whoop` checks its queue every 5m), and `0 1 * * *` runs the Switch sync on its own CPU/subrequest budget.
 - **Artwork** ([`src/lib/images.ts`](src/lib/images.ts)): mirrors third-party images into public R2 (`imagebed`) as resized WebP under content-addressed keys (`immutable`). Mirror failures omit the image without failing composition.
 - **Privacy by construction**: every public view is built field-by-field from a hand-narrowed upstream slice; private fields (device ids, account identity, PNRs, seats, serials, unlock codes, dollar amounts) never enter the public types, and upstream renames fail loudly rather than shifting contracts.
 
@@ -88,7 +101,7 @@ Writes require a bearer token:
 
 Pushing to `main` deploys via Cloudflare Workers Builds (gated by `npm run check`). Three things stay outside Git deploy:
 
-- **D1 migrations** (append-only, applied before pushing the code that needs them): `npx wrangler d1 migrations apply <tokens-usage|switch-play> --remote`.
+- **D1 migrations** (append-only, applied before pushing the code that needs them): `npx wrangler d1 migrations apply <tokens-usage|switch-play|whoop-health> --remote`.
 - **Secrets**: declared under `secrets.required` in [`wrangler.jsonc`](wrangler.jsonc) (mirrored in `.dev.vars.example`); set in production with `npx wrangler secret put <NAME>`.
 - **Tokens reporters**: per-machine setup and runbook in [docs/tokens-reporters.md](docs/tokens-reporters.md).
 
@@ -101,7 +114,7 @@ npm run format                   # Biome format
 
 ```
 src/         index.ts, schedule.ts, misc.ts, health.ts, services/, lib/
-migrations/  append-only D1 SQL migrations (tokens/, switch/)
+migrations/  append-only D1 SQL migrations (tokens/, switch/, whoop/)
 scripts/     tokens quota collectors & systemd/LaunchAgent unit files
 contract/    versions.json (read by lkwplus.com CI)
 docs/        operational guides

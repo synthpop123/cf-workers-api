@@ -22,6 +22,8 @@ const TEST_SECRETS = {
   LOGO_DEV_TOKEN: "test-logo-token",
   BESZEL_EMAIL: "monitor@example.test",
   BESZEL_PASSWORD: "test-beszel-password",
+  WHOOP_CLIENT_SECRET: "test-whoop-secret",
+  WHOOP_API_TOKEN: "test-whoop-token",
 };
 Object.assign(process.env, TEST_SECRETS);
 // Wrangler then announces where it found them, at info level, once per
@@ -35,9 +37,10 @@ process.env.WRANGLER_LOG ??= "warn";
 export default defineConfig({
   plugins: [
     cloudflareTest(async () => {
-      const [tokens, switchPlay, config] = await Promise.all([
+      const [tokens, switchPlay, whoop, config] = await Promise.all([
         readD1Migrations(path("./migrations/tokens")),
         readD1Migrations(path("./migrations/switch")),
+        readD1Migrations(path("./migrations/whoop")),
         readFile(path("./wrangler.jsonc"), "utf8"),
       ]);
       const crons = /"crons":\s*(\[[^\]]*\])/.exec(config)?.[1] ?? "[]";
@@ -47,6 +50,7 @@ export default defineConfig({
           bindings: {
             TEST_TOKENS_MIGRATIONS: tokens,
             TEST_SWITCH_MIGRATIONS: switchPlay,
+            TEST_WHOOP_MIGRATIONS: whoop,
             TEST_CRONS: JSON.parse(crons),
             ...TEST_SECRETS,
           },

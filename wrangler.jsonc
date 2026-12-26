@@ -35,7 +35,10 @@
     "WEALTHFOLIO_URL": "https://wealthfolio.lkwplus.com",
     "GHOSTFOLIO_URL": "https://ghostfolio.lkwplus.com",
     "BESZEL_URL": "https://beszel.lkwplus.com",
-    "GHOSTFOLIO_ACCESS_ID": "245c4b96-e08b-41f7-9217-28703aaf5fe2"
+    "GHOSTFOLIO_ACCESS_ID": "245c4b96-e08b-41f7-9217-28703aaf5fe2",
+    // The app on developer-dashboard.whoop.com the whoop service reads
+    // through.
+    "WHOOP_CLIENT_ID": "af4e4ecf-5037-4445-bfd2-54c2898b6fb0"
   },
 
   // Set with `npx wrangler secret put <NAME>`; .dev.vars locally. Declared
@@ -61,7 +64,12 @@
       // logo.dev publishable key, for the portfolio logos the Worker mirrors.
       "LOGO_DEV_TOKEN",
       "BESZEL_EMAIL",
-      "BESZEL_PASSWORD"
+      "BESZEL_PASSWORD",
+      // Secret of the WHOOP app (WHOOP_CLIENT_ID); it also signs the
+      // webhooks.
+      "WHOOP_CLIENT_SECRET",
+      // Bearer for /whoop/api/* and POST /whoop/connect.
+      "WHOOP_API_TOKEN"
     ]
   },
 
@@ -83,6 +91,12 @@
       "database_name": "switch-play",
       "database_id": "1577960c-df07-4823-a219-a0a5b8180cd0",
       "migrations_dir": "./migrations/switch"
+    },
+    {
+      "binding": "WHOOP_DB",
+      "database_name": "whoop-health",
+      "database_id": "41fd6217-c9bd-434d-9ec5-bff19550922e",
+      "migrations_dir": "./migrations/whoop"
     }
   ],
 

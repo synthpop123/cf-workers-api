@@ -27,6 +27,10 @@
  *                   homelab   every 5 min, three Beszel calls; stored
  *                             only when health moved or the metrics
  *                             are half an hour old (services/homelab)
+ *                   whoop     every 5 min, mostly one D1 query: it reads
+ *                             WHOOP when a webhook left an event, every
+ *                             half hour otherwise, at most ten requests
+ *                             a run (services/whoop/sync.ts)
  *   `0 1 * * *`     the Switch sync (09:00 Asia/Shanghai, after Nintendo's
  *                   overnight recalculation) — on a trigger of its own
  *                   because each trigger is its own invocation, with its
@@ -47,6 +51,7 @@ import { refresh, type Snapshot } from "./lib/snapshot";
 import { flights, memos, movies, music, now, portfolio } from "./services";
 import { refreshHomelab } from "./services/homelab";
 import { runSync } from "./services/switch";
+import { syncWhoop } from "./services/whoop";
 
 /** Minutes between runs, counted from midnight plus `offset`; or a daily
  *  `HH:MM`. Both in TIME_ZONE. Absent: every time the trigger fires. */
@@ -85,6 +90,7 @@ export const TRIGGERS = new Map<string, Job[]>([
       refreshing(flights.site, { every: 60 }),
       refreshing(portfolio.site, { every: 60, offset: 5 }),
       { name: "refresh homelab:site", cadence: { every: 5 }, run: (env) => refreshHomelab(env) },
+      { name: "whoop sync", cadence: { every: 5 }, run: syncWhoop },
     ],
   ],
   ["0 1 * * *", [{ name: "switch sync", run: runSync }]],

@@ -6,3 +6,4 @@ import { applyD1Migrations, env } from "cloudflare:test";
 // apply` does.
 await applyD1Migrations(env.TOKENS_DB, env.TEST_TOKENS_MIGRATIONS);
 await applyD1Migrations(env.SWITCH_DB, env.TEST_SWITCH_MIGRATIONS);
+await applyD1Migrations(env.WHOOP_DB, env.TEST_WHOOP_MIGRATIONS);
