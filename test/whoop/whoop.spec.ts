@@ -1,6 +1,7 @@
 import { env } from "cloudflare:test";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { syncWhoop } from "../../src/services/whoop";
+import type { Site } from "../../src/services/whoop/site";
 import { call, captureErrors } from "../helpers";
 import {
   clearWhoop,
@@ -172,6 +173,8 @@ describe("sync", () => {
     later(5);
     await syncWhoop(env);
     expect(whoop.requests).toHaveLength(4);
+    const site = await env.CACHE.get<Site>("whoop:site", "json");
+    expect(site?.days.at(-1)?.strain).toBe(9.9);
     const { raw } = (await env.WHOOP_DB.prepare("SELECT raw FROM cycles WHERE id = 2").first<{
       raw: string;
     }>())!;

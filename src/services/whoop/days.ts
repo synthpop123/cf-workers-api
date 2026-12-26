@@ -85,6 +85,8 @@ export interface Day {
   day: string;
   recovery: ReturnType<typeof recoveryOf> | null;
   sleep: ReturnType<typeof sleepOf> | null;
+  /** Asleep in naps, on top of `sleep`. */
+  napMinutes: number;
   strain: ReturnType<typeof strainOf>;
   workouts: ReturnType<typeof workoutOf>[];
 }
@@ -95,7 +97,7 @@ const at = (value: unknown) => Date.parse(String(value));
 /** The days from `start` to `end`, both included, newest first. A day
  *  without a cycle (the strap was off) is absent. */
 export async function readDays(db: D1Database, start: string, end: string): Promise<Day[]> {
-  const [days, workouts] = await db.batch<Record<string, string>>([
+  const [days, naps, workouts] = await db.batch<Record<string, string>>([
     db
       .prepare(
         `SELECT d.day, c.raw AS cycle, r.raw AS recovery, s.raw AS sleep
@@ -107,11 +109,18 @@ export async function readDays(db: D1Database, start: string, end: string): Prom
          ORDER BY c.start DESC`
       )
       .bind(start, end),
+    db
+      .prepare(
+        `SELECT raw FROM sleeps
+         WHERE nap AND cycle_id IN (SELECT cycle_id FROM days WHERE day BETWEEN ? AND ?)`
+      )
+      .bind(start, end),
     // A cycle runs past midnight at both ends, so a day more either side.
     db
       .prepare("SELECT raw FROM workouts WHERE start >= ? AND start < ? ORDER BY start")
       .bind(shiftDays(start, -2), shiftDays(end, 3)),
   ]);
+  const napped = naps.results.map(({ raw }) => parse(raw));
   const trained = workouts.results.map(({ raw }) => parse(raw));
   return days.results.map((row) => {
     const cycle = parse(row.cycle);
@@ -121,6 +130,9 @@ export async function readDays(db: D1Database, start: string, end: string): Prom
       day: row.day,
       recovery: row.recovery ? recoveryOf(parse(row.recovery)) : null,
       sleep: row.sleep ? sleepOf(parse(row.sleep)) : null,
+      napMinutes: napped
+        .filter((nap) => nap.cycle_id === cycle.id)
+        .reduce((sum, nap) => sum + (sleepOf(nap).asleepMinutes ?? 0), 0),
       strain: strainOf(cycle),
       workouts: trained
         .filter(({ start }) => at(start) >= from && at(start) < to)

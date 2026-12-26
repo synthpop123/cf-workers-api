@@ -6,5 +6,6 @@
 - **WHOOP limits**: 100 requests a minute, 10,000 a day; pages hold 25. The tighter budget is this Worker's own (`REQUESTS_PER_SYNC`): the heartbeat's jobs share 50 subrequests.
 - **`raw` is WHOOP's record as sent**, so a new field needs no migration. The keyed API passes it on whole, which only the key makes acceptable: nothing from `raw` goes into a public view except field by field.
 - **A day is the day its owner woke up**: a cycle opens at sleep onset, often before midnight. The `days` view in the migration is the one definition.
+- **The public view** (`site.ts`) is what its owner chose to show: recovery, strain and lengths of sleep. Anything more needs their say first.
 - **Private**: the profile (name, email), height, weight and exact sleep times never leave the keyed API; the profile does not even reach that.
 - When a keyed route or a field of `/whoop/api/days` changes, `openapi.ts` changes with it (tested): assistants learn the API from it.

@@ -27,7 +27,8 @@ import { SERVICES } from "./services";
 
 /** Minutes past midnight (TIME_ZONE) by which each scheduled view has
  *  been recomposed for the day, with slack for a slow run: the heartbeat
- *  jobs all run at 00:00 or 00:05, the Switch sync at 09:00. */
+ *  jobs all run at 00:00 or 00:05 (whoop within half an hour of its last
+ *  poll), the Switch sync at 09:00. */
 export const DUE_BY: Readonly<Record<string, number>> = {
   switch: 9 * 60 + 30,
   flights: 30,
@@ -37,6 +38,7 @@ export const DUE_BY: Readonly<Record<string, number>> = {
   portfolio: 30,
   now: 30,
   homelab: 30,
+  whoop: 45,
 };
 
 interface ViewHealth {

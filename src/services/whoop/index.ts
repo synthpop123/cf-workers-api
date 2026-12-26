@@ -1,22 +1,23 @@
 /**
  * whoop — one person's WHOOP health data, kept whole in D1 (`WHOOP_DB`) and
- * read back through an API behind a key.
+ * read back through an API behind a key. The public view is a small part of
+ * it (site.ts).
  *
  *   POST /whoop/connect    keyed; answers with the link that authorizes this
  *                          Worker with WHOOP
  *   GET  /whoop/callback   where WHOOP returns from it
  *   POST /whoop/webhook    WHOOP saying a record changed, signed
  *   GET  /whoop/api/*      keyed reads (api.ts)
- *
- * Nothing here is public, so it is no `Service` yet: that needs a view.
  */
 
 import { json } from "../../lib/http";
 import { isNumber, isRecord, textOrNull } from "../../lib/narrow";
 import type { Handler, Route } from "../../lib/router";
+import type { Service } from "../../lib/service";
 import { apiRoutes, keyed } from "./api";
 import { authorizeUrl, exchangeCode, Whoop } from "./client";
-import { connect, enqueue, issueState, redeemState } from "./store";
+import { whoopSite } from "./site";
+import { connect, enqueue, issueState, lastPoll, redeemState } from "./store";
 
 const startConnect = keyed(async (_request, env) =>
   json({ url: authorizeUrl(env, await issueState(env.WHOOP_DB)) }, 200, {
@@ -80,11 +81,18 @@ const receiveEvent: Handler = async (request, env) => {
   return new Response(null, { status: 204 });
 };
 
-export const whoopRoutes: Route[] = [
+const routes: Route[] = [
   ["POST /whoop/connect", startConnect],
   ["GET /whoop/callback", finishConnect],
   ["POST /whoop/webhook", receiveEvent],
   ...apiRoutes,
 ];
+
+export default {
+  name: "whoop",
+  site: whoopSite,
+  routes,
+  syncedAt: (env) => lastPoll(env.WHOOP_DB),
+} satisfies Service;
 
 export { syncWhoop } from "./sync";

@@ -14,6 +14,7 @@ import now from "./now";
 import portfolio from "./portfolio";
 import switchPlay from "./switch";
 import tokens from "./tokens";
+import whoop from "./whoop";
 
 export const SERVICES = [
   tokens,
@@ -25,6 +26,7 @@ export const SERVICES = [
   portfolio,
   now,
   homelab,
+  whoop,
 ] as const satisfies readonly Service[];
 
-export { flights, homelab, memos, movies, music, now, portfolio, switchPlay, tokens };
+export { flights, homelab, memos, movies, music, now, portfolio, switchPlay, tokens, whoop };

@@ -68,7 +68,7 @@ const DAY = object("One day", {
     true
   ),
   sleep: object(
-    "The main sleep the day began with, naps excluded",
+    "The main sleep the day began with",
     {
       start: time,
       end: time,
@@ -87,6 +87,7 @@ const DAY = object("One day", {
     },
     true
   ),
+  napMinutes: { type: "integer", description: "Asleep in naps, on top of `sleep`" },
   strain: object("The whole day's load", {
     score: number("0 to 21, logarithmic"),
     kilojoules: number("Energy spent"),

@@ -50,7 +50,7 @@ flowchart LR
 | [`portfolio`](src/services/portfolio) | self-hosted [Wealthfolio](https://github.com/wealthfolio/wealthfolio) (MCP, returns only) & [Ghostfolio](https://github.com/ghostfolio/ghostfolio) (profiles/closes); logo.dev | R2 `imagebed` (logos) | hourly at :05 |
 | [`now`](src/services/now) | stored `music`, `movies`, `tokens`, and `portfolio` snapshots | — | every 5 min, right after `music` |
 | [`homelab`](src/services/homelab) | self-hosted [Beszel](https://github.com/henrygd/beszel) hub (read-only user) | — | polled every 5 min; stored on health change or every 30 min |
-| [`whoop`](src/services/whoop) | WHOOP developer API (OAuth): cycles, recoveries, sleeps, workouts, body measurements; private, no public view | D1 `whoop-health` | on webhook, within 5 min; polled every 30 min |
+| [`whoop`](src/services/whoop) | WHOOP developer API (OAuth): cycles, recoveries, sleeps, workouts, body measurements | D1 `whoop-health` | on webhook, within 5 min; polled every 30 min |
 
 ## API
 
@@ -67,8 +67,9 @@ Reads are public (`Access-Control-Allow-Origin: *`), serve `Cache-Control: no-ca
 | `GET /portfolio/site` | growth index and holdings by weight per account (returns only, no amounts), daily closes + benchmark |
 | `GET /now/site` | `{listen, film, tokens, portfolio}` for the homepage Now section |
 | `GET /homelab/site` | `{hosts: [{name, status, seenAt, cpu, memory, disk, load, bootedAt, cores, memoryBytes, arch, os, health, containers}]}` |
-| `GET /misc` | `{"flights":…,"movies":…,"music":…,"portfolio":…,"switch":…}` (each view or `null`) |
-| `GET /health` | `{"ok", "services", "views"}`; `503` when a scheduled view is overdue, judged for Switch by its last successful sync (`syncedAt`) |
+| `GET /whoop/site` | two weeks of recovery, strain and lengths of sleep by stage |
+| `GET /misc` | `{"flights":…,"movies":…,"music":…,"portfolio":…,"switch":…,"whoop":…}` (each view or `null`) |
+| `GET /health` | `{"ok", "services", "views"}`; `503` when a scheduled view is overdue, judged for Switch and WHOOP by the last successful sync (`syncedAt`) |
 
 Writes require a bearer token:
 
@@ -82,7 +83,7 @@ Writes require a bearer token:
 | `POST /whoop/connect` | `WHOOP_API_TOKEN` | a link that authorizes this Worker with WHOOP; it returns to `GET /whoop/callback` |
 | `POST /whoop/webhook` | signed with `WHOOP_CLIENT_SECRET` | WHOOP's change events, queued for the next heartbeat |
 
-Health data is private: these reads require `Authorization: Bearer <WHOOP_API_TOKEN>`, for the owner's own assistants. [`/whoop/openapi.json`](https://api.lkwplus.com/whoop/openapi.json) (public) describes them. All but `body` take `?start=&end=` (`YYYY-MM-DD`, both included; 30 days by default, 366 at most).
+The rest of the health data is private: these reads require `Authorization: Bearer <WHOOP_API_TOKEN>`, for the owner's own assistants. [`/whoop/openapi.json`](https://api.lkwplus.com/whoop/openapi.json) (public) describes them. All but `body` take `?start=&end=` (`YYYY-MM-DD`, both included; 30 days by default, 366 at most).
 
 | Route | Returns |
 |---|---|

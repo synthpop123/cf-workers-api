@@ -7,9 +7,10 @@ import { moviesSite } from "../src/services/movies";
 import { musicSite } from "../src/services/music";
 import { portfolioSite } from "../src/services/portfolio";
 import { switchSite } from "../src/services/switch/site";
+import { whoopSite } from "../src/services/whoop/site";
 import { call, captureErrors } from "./helpers";
 
-const SNAPSHOTS = [flightsSite, moviesSite, musicSite, portfolioSite, switchSite];
+const SNAPSHOTS = [flightsSite, moviesSite, musicSite, portfolioSite, switchSite, whoopSite];
 
 beforeEach(async () => {
   await Promise.all(SNAPSHOTS.map((snapshot) => env.CACHE.delete(snapshot.key)));
@@ -20,7 +21,7 @@ afterEach(() => vi.restoreAllMocks());
 
 const seed = () =>
   Promise.all(
-    [flightsSite, moviesSite, musicSite, portfolioSite].map((snapshot) =>
+    [flightsSite, moviesSite, musicSite, portfolioSite, whoopSite].map((snapshot) =>
       store(env, snapshot, JSON.stringify({ schemaVersion: snapshot.version, of: snapshot.key }))
     )
   );
@@ -37,6 +38,7 @@ describe("GET /misc", () => {
       music: { schemaVersion: musicSite.version, of: "music:site" },
       portfolio: { schemaVersion: portfolioSite.version, of: "portfolio:site" },
       switch: { of: "switch" },
+      whoop: { schemaVersion: whoopSite.version, of: "whoop:site" },
     });
   });
 

@@ -22,6 +22,16 @@ const syncRun = (status: "ok" | "error", at: string) =>
     .bind(crypto.randomUUID(), Date.parse(at), Date.parse(at), status)
     .run();
 
+/** A WHOOP connection whose newest records were read at `at`. */
+const whoopPolled = (at: string) =>
+  env.WHOOP_DB.prepare(
+    `INSERT OR REPLACE INTO connection
+       (id, user_id, access_token, refresh_token, expires_at, connected_at, polled_at, raw)
+     VALUES (1, 456, 'a', 'r', 0, 0, ?, '{}')`
+  )
+    .bind(Date.parse(at))
+    .run();
+
 beforeEach(async () => {
   await env.SWITCH_DB.prepare(`DELETE FROM sync_runs`).run();
   await Promise.all(SERVICES.map(({ site }) => env.CACHE.delete(site.key)));
@@ -33,6 +43,7 @@ describe("GET /health", () => {
   it("is ok while every scheduled view is of today", async () => {
     vi.setSystemTime(new Date("2026-09-06T05:00:00Z")); // 13:00 in Shanghai
     await seed("2026-09-06");
+    await whoopPolled("2026-09-06T04:40:00Z");
     await syncRun("ok", "2026-09-06T01:00:00Z");
     const response = await call("/health");
     expect(response.status).toBe(200);
@@ -61,6 +72,7 @@ describe("GET /health", () => {
   it("is not talked out of a failed sync by a read", async () => {
     vi.setSystemTime(new Date("2026-09-06T05:00:00Z"));
     await seed("2026-09-06");
+    await whoopPolled("2026-09-06T04:40:00Z");
     await syncRun("ok", "2026-09-05T01:00:00Z");
     await syncRun("error", "2026-09-06T01:00:00Z");
     await store(env, switchSite, "{}", "2026-09-05");

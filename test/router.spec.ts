@@ -46,6 +46,7 @@ describe("routing", () => {
         "portfolio",
         "now",
         "homelab",
+        "whoop",
       ],
     });
   });

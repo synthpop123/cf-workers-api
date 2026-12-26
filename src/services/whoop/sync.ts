@@ -9,12 +9,15 @@
  *      strain moves all day);
  *   2. events about records older than those pages, one by one;
  *   3. the profile and body measurements, once a day;
- *   4. with what is left, the next pages of a history still being read.
+ *   4. with what is left, the next pages of a history still being read;
+ *   5. the public view, from what is now stored.
  */
 
 import { isoToday } from "../../lib/http";
 import { isNumber } from "../../lib/narrow";
+import { refresh } from "../../lib/snapshot";
 import { COLLECTION_NAMES, type Collection, refreshTokens, Whoop, WhoopError } from "./client";
+import { whoopSite } from "./site";
 import {
   advanceBackfill,
   claim,
@@ -155,6 +158,7 @@ export async function syncWhoop(env: Env): Promise<void> {
       }
     }
     await backfill(db, whoop, pending);
+    await refresh(env, whoopSite);
   } finally {
     await release(db);
   }

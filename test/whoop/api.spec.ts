@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { apiRoutes } from "../../src/services/whoop/api";
 import type { Day } from "../../src/services/whoop/days";
 import { OPENAPI } from "../../src/services/whoop/openapi";
+import type { Site } from "../../src/services/whoop/site";
 import { put } from "../../src/services/whoop/store";
 import { call } from "../helpers";
 import { clearWhoop, cycle, KEY, upstream } from "./fixtures";
@@ -66,6 +67,7 @@ describe("GET /whoop/api/days", () => {
       day: "2026-12-26",
       recovery: { score: 71, hrvMs: 61.4, restingHeartRate: 52, spo2: null },
       sleep: { asleepMinutes: 450, neededMinutes: 480, performance: 94, consistency: null },
+      napMinutes: 0,
       strain: { score: 4.5, ongoing: true },
       workouts: [],
     });
@@ -73,6 +75,7 @@ describe("GET /whoop/api/days", () => {
     expect(yesterday).toMatchObject({
       day: "2026-12-25",
       sleep: { end: "2026-12-25T01:00:00.000Z" },
+      napMinutes: 450,
       strain: { score: 12.3, ongoing: false },
       workouts: [{ sport: "running", strain: 8.2 }],
     });
@@ -121,5 +124,33 @@ describe("WHOOP's own records", () => {
       );
       expect(body.records.map(({ day }) => day)).toEqual(["2026-12-25"]);
     }
+  });
+});
+
+describe("GET /whoop/site", () => {
+  it("shows two dense weeks of the chosen figures and nothing else", async () => {
+    await env.CACHE.delete("whoop:site");
+    const site = await (await call("/whoop/site")).json<Site>();
+    expect(site.days).toHaveLength(14);
+    expect(site.days[0]).toEqual({
+      date: "2026-12-13",
+      recovery: null,
+      strain: null,
+      sleep: null,
+    });
+    expect(site.days.slice(-2)).toEqual([
+      {
+        date: "2026-12-25",
+        recovery: 40,
+        strain: 12.3,
+        sleep: { deep: 90, rem: 120, light: 240, nap: 450 },
+      },
+      {
+        date: "2026-12-26",
+        recovery: 71,
+        strain: 4.5,
+        sleep: { deep: 90, rem: 120, light: 240, nap: 0 },
+      },
+    ]);
   });
 });

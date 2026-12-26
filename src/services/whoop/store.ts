@@ -130,6 +130,10 @@ export const saveTokens = (db: D1Database, tokens: Tokens, spent: string) =>
 export const markPolled = (db: D1Database) =>
   db.prepare("UPDATE connection SET polled_at = ?").bind(Date.now()).run();
 
+/** When the newest records were last read, or null for never. */
+export const lastPoll = async (db: D1Database): Promise<number | null> =>
+  (await db.prepare("SELECT polled_at FROM connection").first<number>("polled_at")) || null;
+
 /** The profile, and the body measurements if they are not the last ones. */
 export const describe = (db: D1Database, today: string, profile: Json, body: Json) =>
   db.batch([

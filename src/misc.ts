@@ -1,12 +1,13 @@
 /**
  * GET /misc — every snapshot lkwplus.com/misc draws, in one response.
  *
- * The page has five live sections, and five endpoints meant five requests
+ * The page has six live sections, and six endpoints would mean six requests
  * racing for the first paint. Here the bundle is assembled from the stored
  * snapshot texts by concatenation — no parse, no re-serialization — so it
- * costs five KV reads and a hash:
+ * costs six KV reads and a hash:
  *
- *   {"flights":{…},"movies":{…},"music":{…},"portfolio":{…},"switch":{…}}
+ *   {"flights":{…},"movies":{…},"music":{…},"portfolio":{…},"switch":{…},
+ *    "whoop":{…}}
  *
  * Each section keeps its own `schemaVersion` and its own decoder on the
  * page. A section with nothing to serve is `null`, which fails only that
@@ -22,10 +23,10 @@
 
 import { etagOf } from "./lib/http";
 import { load, serve, type Snapshot, type Stored } from "./lib/snapshot";
-import { flights, movies, music, portfolio, switchPlay } from "./services";
+import { flights, movies, music, portfolio, switchPlay, whoop } from "./services";
 
 /** The sections, keyed in the bundle by service name. */
-const SECTIONS = [flights, movies, music, portfolio, switchPlay];
+const SECTIONS = [flights, movies, music, portfolio, switchPlay, whoop];
 
 /** How long one section may hold up the rest: well inside the ten seconds
  *  the page gives the whole request. Only a section with no usable copy
