@@ -79,7 +79,9 @@ const DAY = object("One day", {
       awakeMinutes: number("Awake in bed"),
       inBedMinutes: number("Time in bed"),
       neededMinutes: number("Sleep WHOOP says was needed"),
-      performance: number("Asleep over needed, %"),
+      performance: number(
+        "WHOOP's own sleep score, %: hours against need, consistency, efficiency and sleep stress. Not asleep over needed"
+      ),
       consistency: number("How regular the bed and wake times are, %"),
       efficiency: number("Asleep over in bed, %"),
       respiratoryRate: number("Breaths per minute"),
