@@ -27,9 +27,9 @@
     "check": "npm run types && npm run lint && tsc -p test --noEmit && vitest run"
   },
   "devDependencies": {
-    "@biomejs/biome": "2.6.11",
+    "@biomejs/biome": "2.6.12",
     "@cloudflare/vitest-plugin": "^1.12.0",
-    "typescript": "^7.0.2",
+    "typescript": "^7.1.2",
     "vitest": "^4.1.12",
     "wrangler": "^4.174.0"
   },
