@@ -48,7 +48,7 @@ flowchart LR
 | [`movies`](src/services/movies) | Letterboxd diary RSS | R2 `imagebed` (posters) | every 3 h |
 | [`memos`](src/services/memos) | self-hosted Mastodon public statuses | R2 `imagebed` (photos, 640 & 1600w WebP) | every 5 min |
 | [`portfolio`](src/services/portfolio) | self-hosted [Wealthfolio](https://github.com/wealthfolio/wealthfolio) (MCP, returns only) & [Ghostfolio](https://github.com/ghostfolio/ghostfolio) (profiles/closes); logo.dev | R2 `imagebed` (logos) | hourly at :05 |
-| [`now`](src/services/now) | stored `music`, `movies`, `tokens`, and `portfolio` snapshots | — | every 5 min, right after `music` |
+| [`now`](src/services/now) | stored `music`, `movies`, `tokens`, `portfolio`, and `whoop` snapshots | — | every 5 min, right after `music` |
 | [`homelab`](src/services/homelab) | self-hosted [Beszel](https://github.com/henrygd/beszel) hub (read-only user) | — | polled every 5 min; stored on health change or every 30 min |
 | [`whoop`](src/services/whoop) | WHOOP developer API (OAuth): cycles, recoveries, sleeps, workouts, body measurements | D1 `whoop-health` | on webhook, within 5 min; polled every 30 min |
 
@@ -65,7 +65,7 @@ Reads are public (`Access-Control-Allow-Origin: *`), serve `Cache-Control: no-ca
 | `GET /movies/site` | latest diary entries with mirrored posters |
 | `GET /memos/site` | latest memos with resolved media attachments |
 | `GET /portfolio/site` | growth index and holdings by weight per account (returns only, no amounts), daily closes + benchmark |
-| `GET /now/site` | `{listen, film, tokens, portfolio}` for the homepage Now section |
+| `GET /now/site` | `{listen, film, tokens, portfolio, health}` for the homepage Now section |
 | `GET /homelab/site` | `{hosts: [{name, status, seenAt, cpu, memory, disk, load, bootedAt, cores, memoryBytes, arch, os, health, containers}]}` |
 | `GET /whoop/site` | two weeks of recovery, strain and lengths of sleep by stage |
 | `GET /misc` | `{"flights":…,"movies":…,"music":…,"portfolio":…,"switch":…,"whoop":…}` (each view or `null`) |

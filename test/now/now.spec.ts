@@ -6,6 +6,7 @@ import { moviesSite } from "../../src/services/movies";
 import { musicSite } from "../../src/services/music";
 import {
   nowSite,
+  pickHealth,
   pickPortfolio,
   pickTokens,
   shiftMonths,
@@ -14,6 +15,7 @@ import {
 } from "../../src/services/now";
 import { portfolioSite } from "../../src/services/portfolio";
 import { tokensSite } from "../../src/services/tokens/site";
+import { whoopSite } from "../../src/services/whoop/site";
 import { call } from "../helpers";
 
 const LISTEN = {
@@ -58,6 +60,19 @@ const PORTFOLIO_TILE = {
   benchmark: [612, 615, 650],
 };
 
+const NIGHT = { deep: 108, rem: 42, light: 142, nap: 115 };
+
+/** Today is not scored yet, so the day before is the latest recovery. */
+const WHOOP = {
+  days: [
+    { date: "2026-12-24", recovery: 40, strain: 5.1, sleep: null },
+    { date: "2026-12-25", recovery: 81, strain: 15.9, sleep: NIGHT },
+    { date: "2026-12-26", recovery: null, strain: 0.2, sleep: null },
+  ],
+};
+
+const HEALTH_TILE = { date: "2026-12-25", recovery: 81, strain: 15.9, sleep: 407 };
+
 const seed = async (today: string) => {
   await store(
     env,
@@ -97,11 +112,16 @@ const seed = async (today: string) => {
     portfolioSite,
     JSON.stringify({ schemaVersion: portfolioSite.version, today, ...PORTFOLIO })
   );
+  await store(
+    env,
+    whoopSite,
+    JSON.stringify({ schemaVersion: whoopSite.version, today, ...WHOOP })
+  );
 };
 
 beforeEach(() =>
   Promise.all(
-    [musicSite, moviesSite, tokensSite, portfolioSite, nowSite].map(({ key }) =>
+    [musicSite, moviesSite, tokensSite, portfolioSite, whoopSite, nowSite].map(({ key }) =>
       env.CACHE.delete(key)
     )
   )
@@ -243,6 +263,19 @@ describe("pickPortfolio", () => {
   });
 });
 
+describe("pickHealth", () => {
+  it("takes the latest scored day whole, naps in the sleep", () => {
+    expect(pickHealth(WHOOP as never)).toEqual(HEALTH_TILE);
+  });
+
+  it("keeps a score with no sleep behind it, and is null without a score", () => {
+    const [scored, , unscored] = WHOOP.days;
+    expect(pickHealth({ days: [scored] } as never)?.sleep).toBeNull();
+    expect(pickHealth({ days: [unscored] } as never)).toBeNull();
+    expect(pickHealth(null)).toBeNull();
+  });
+});
+
 describe("GET /now/site", () => {
   it("keeps one entry of each stored view, and asks no upstream", async () => {
     const today = isoToday();
@@ -264,6 +297,7 @@ describe("GET /now/site", () => {
         top: { model: "claude-opus-5-5", share: 0.95 },
       },
       portfolio: PORTFOLIO_TILE,
+      health: HEALTH_TILE,
     });
     expect(fetched).not.toHaveBeenCalled();
   });
@@ -271,7 +305,13 @@ describe("GET /now/site", () => {
   it("nulls a source with nothing stored, and never composes one", async () => {
     const fetched = vi.spyOn(globalThis, "fetch");
     const site = await (await call("/now/site")).json();
-    expect(site).toMatchObject({ listen: null, film: null, tokens: null, portfolio: null });
+    expect(site).toMatchObject({
+      listen: null,
+      film: null,
+      tokens: null,
+      portfolio: null,
+      health: null,
+    });
     expect(fetched).not.toHaveBeenCalled();
   });
 });
